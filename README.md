@@ -8,9 +8,15 @@ See which projects are running on localhost, open the right one and stop tempora
 
 ## Start here
 
-Build from source using the [commands below](#build-and-verify) or download the Windows artifact from a successful [main branch build](https://github.com/Dist6/portrove/actions/workflows/windows.yml?query=branch%3Amain). GitHub requires sign-in for artifacts. Unpack the artifact to find the application ZIP and its checksum.
+Portrove currently ships as source only. On Windows x64, install Rust with the MSVC toolchain and Visual Studio C++ build tools. Run these commands from the repository root.
 
-Extract the Windows x64 ZIP. Run `portrove.exe` directly or run `Install.cmd` to install for the current user. The installer creates a Start menu entry. If local policy restricts unsigned scripts, use the portable executable. The preview is unsigned. Compare the ZIP SHA-256 with a trusted copy before use.
+```powershell
+rustup toolchain install 1.98.1 --profile minimal
+cargo +1.98.1 build --locked --release
+.\target\release\portrove.exe
+```
+
+To create an optional portable ZIP, see [Build and verify](#build-and-verify). After extraction, run `portrove.exe` directly or use `Install.cmd` to add a Start menu entry for the current user. The preview is unsigned.
 
 Choose a folder. Portrove saves a single known startup suggestion and waits for **Start**. With multiple candidates or no known command, use **Set up**. Review commands before launching trusted code. Adding a folder alone runs no project startup script. The folder icon opens Explorer. The arrow opens the app in a browser. The red square stops a managed run.
 

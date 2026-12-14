@@ -8,7 +8,15 @@ Por compatibilidad conservamos el nombre del ejecutable `portrove.exe`, el perfi
 
 ## Tu primer proyecto
 
-1. Descomprime el ZIP de Windows x64. Abre **portrove.exe** o usa **Install.cmd** para instalar Portrove en tu cuenta. Esta versión preliminar aún no tiene firma digital.
+El repositorio público incluye solo el código fuente. Para compilar en Windows x64, instala Rust y las herramientas de C++ de Visual Studio. En la raíz del repositorio ejecuta lo siguiente.
+
+```powershell
+rustup toolchain install 1.98.1 --profile minimal
+cargo +1.98.1 build --locked --release
+.\target\release\portrove.exe
+```
+
+1. Si generaste un ZIP local, descomprímelo y abre **portrove.exe** o usa **Install.cmd** para instalar Portrove en tu cuenta. Esta versión preliminar aún no tiene firma digital.
 2. Pulsa **Ctrl+N** y elige la carpeta de un proyecto de confianza. Agregarlo no ejecuta sus scripts.
 3. Si ves **Set up**, elige o escribe el comando de inicio. Si Portrove encontró una única opción, revisa el comando en **Edit**. Ahí también puedes reservar el puerto.
 4. Pulsa **Start**. La flecha abre la aplicación en el navegador y la carpeta abre el Explorador. Si falla, abre **Tools → Diagnose**. **Copy for AI** copia un resumen sin los registros completos.
