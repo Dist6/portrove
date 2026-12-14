@@ -263,7 +263,7 @@ pub fn discover(snapshot: &Value) -> Value {
         return report;
     }
     let script = format!(
-        r#"[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Get-CimInstance Win32_Process -Filter '{filter}' -OperationTimeoutSec 3 | ForEach-Object {{ if ($_.CommandLine -match '(?i)([a-z]:\\[^":*?<>|]+?)\\(?:node_modules\\|\.venv\\|target\\(?:debug|release)\\|[^"\\]+\.(?:c?js|mjs|py|ts)(?:[" ]|$))') {{ [string]$_.ProcessId + '|' + $Matches[1] }} }}"#
+        r#"[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Get-CimInstance Win32_Process -Filter '{filter}' -OperationTimeoutSec 3 | ForEach-Object {{ if ($_.CommandLine -match '(?i)([a-z]:\\[^":*?<>|]+?)\\(?:node_modules\\|\.venv\\|target\\(?:debug|release)\\[^"\\]+\.exe(?:[" ]|$)|[^"\\]+\.(?:c?js|mjs|py|ts)(?:[" ]|$))') {{ [string]$_.ProcessId + '|' + $Matches[1] }} }}"#
     );
     if let Ok(out) = Command::new(ps)
         .creation_flags(0x08000000)

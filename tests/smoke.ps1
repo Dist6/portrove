@@ -11,7 +11,7 @@ $scratch = Join-Path (Split-Path $binaryPath -Parent) ('smoke-' + [guid]::NewGui
 $data = Join-Path $scratch 'data'
 $repo = Join-Path $scratch 'repo with spaces'
 $linked = Join-Path $scratch 'linked worktree'
-$manualPath = Join-Path $scratch 'external'
+$manualPath = Join-Path $scratch 'target/release/external'
 $diagnostics = Join-Path $scratch 'diagnostics'
 New-Item -ItemType Directory -Path $repo, $manualPath, $diagnostics | Out-Null
 
@@ -187,7 +187,7 @@ fn main() {
         Assert-That ($response.StartsWith('HTTP/1.1 200')) 'Connection reset while receiving a fragmented request'
     } finally { $socket.Dispose() }
     $outside=(Send-Api '/api/discover').external | Where-Object pid -EQ $manual.Id
-    Assert-That ($outside.folder -eq $manualPath -and !$outside.managed) 'External project discovery failed'
+    Assert-That ($outside.folder -eq $manualPath -and !$outside.managed) "Expected external fixture at $manualPath, got $($outside.folder)"
     $preview = Send-Api '/api/project-preview' 'POST' @{ path = $repo }
     Assert-That ($preview.commands -contains 'npm run dev -- --port %PORT%' -and $preview.stacks -contains 'Node.js') 'Project preview did not detect the declared development script'
     Assert-That ($preview.stack.frontend.name -contains 'React' -and $preview.stack.backend.name -contains 'Express') 'Project preview omitted frontend or backend'
