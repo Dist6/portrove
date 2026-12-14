@@ -1,0 +1,15 @@
+/target/
+/gen/schemas/
+
+/exa-results/
+*.log
+.env
+.env.local
+
+# Local research, design notes and framework trials
+/experiments/
+/docs/plans/
+/docs/critica-portrove-*.md
+/docs/portrove-mercado-*.md
+.env.*
+!.env.example

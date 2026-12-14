@@ -1,0 +1,342 @@
+import { ScrollView } from "std-widgets.slint";
+import { Control, Field, Label, Palette } from "controls.slint";
+import { Art } from "projects.slint";
+import { Command, CommandButton, InventoryRow, InventoryTable, TableColumn, TableSection } from "inventory.slint";
+import { Terminal } from "terminal.slint";
+
+export { Command, InventoryRow, InventoryTable, TableColumn, TableSection }
+
+export struct Row {
+    key: string,
+    title: string,
+    subtitle: string,
+    detail: string,
+    tint: color,
+}
+
+component ModeSwitch inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    out property <length> natural-width: 39px + caption.preferred-width;
+    callback toggle();
+
+    height: 34px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.toggle(); } }
+    forward-focus: focus;
+
+    Rectangle {
+        x: 0px; y: 8px;
+        width: 30px; height: 18px;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: focus.has-focus || root.checked ? Palette.orange : #6b6b6b;
+        background: root.checked ? Palette.orange : #222222;
+        Rectangle {
+            x: root.checked ? 16px : 4px;
+            width: 10px; height: 10px;
+            border-radius: 5px;
+            background: root.checked ? Palette.canvas : Palette.muted;
+        }
+    }
+    caption := Label {
+        x: 39px;
+        width: max(0px, parent.width - self.x);
+        height: parent.height;
+        text: root.label;
+        color: Palette.secondary;
+        font-size: 15px;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        hit := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { focus.focus(); root.toggle(); }
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.toggle(); return accept; }
+            return reject;
+        }
+    }
+}
+
+component Readout inherits Rectangle {
+    in property <string> text;
+    forward-focus: editor;
+
+    content := ScrollView {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, editor.preferred-height + 8px);
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: as-needed;
+        editor := TextInput {
+            width: content.content-width;
+            height: content.content-height;
+            page-height: content.visible-height;
+            single-line: false;
+            read-only: true;
+            wrap: word-wrap;
+            font-family: "Geist";
+            font-size: 14px;
+            color: Palette.secondary;
+            selection-background-color: #84541f;
+            selection-foreground-color: Palette.text;
+            text: root.text;
+            accessible-label: "Details";
+            cursor-position-changed(position) => {
+                if (position.y + content.content-y < 0px) {
+                    content.content-y = -position.y;
+                } else if (position.y + content.content-y > content.visible-height - 20px) {
+                    content.content-y = content.visible-height - position.y - 20px;
+                }
+            }
+        }
+    }
+}
+
+component PageCommands inherits ScrollView {
+    in property <[Command]> commands;
+    in property <bool> busy;
+    in property <bool> show-refresh;
+    in property <image> refresh-glyph;
+    in property <length> button-width: 169px;
+    out property <length> natural-width: actions.preferred-width;
+    callback activate(string);
+    callback refresh();
+
+    height: self.natural-width > self.width ? 45px : 34px;
+    content-width: max(self.visible-width, self.natural-width);
+    content-height: 34px;
+    horizontal-scrollbar-policy: as-needed;
+    vertical-scrollbar-policy: always-off;
+
+    actions := HorizontalLayout {
+        x: 0px; y: 0px; width: self.preferred-width; height: 34px;
+        spacing: 6px;
+        if root.show-refresh: Control {
+            width: 93px; label-size: 13px; side-padding: 6px;
+            label: "Refresh";
+            quiet: true;
+            glyph: root.refresh-glyph;
+            has-glyph: root.refresh-glyph.width > 0;
+            enabled: !root.busy;
+            clicked => { root.refresh(); }
+        }
+        for command in root.commands: CommandButton {
+            width: command.width > 0 ? command.width * 1px : root.button-width;
+            label-size: 15px;
+            command: command;
+            enabled: !root.busy;
+            clicked => { root.activate(command.key); }
+        }
+    }
+}
+
+export component Workspace inherits Rectangle {
+    in property <[Row]> rows;
+    in property <[Command]> commands;
+    in property <[Command]> page-commands;
+    in property <[TableSection]> table-sections;
+    in property <string> selected-key;
+    in property <string> heading;
+    in property <string> summary;
+    in property <string> detail-heading;
+    in property <string> detail-text;
+    in property <styled-text> log-text;
+    in property <string> detail-kind;
+    in property <string> empty-text: "No items match this view.";
+    in property <string> search-hint: "Search…";
+    in property <string> mode-label;
+    in property <bool> mode-enabled;
+    in property <bool> busy;
+    in property <bool> settings-layout;
+    in property <bool> compact-rows;
+    in property <bool> compact-table: self.compact-rows;
+    in property <bool> detail-open;
+    in property <bool> show-refresh: true;
+    in property <image> refresh-glyph;
+    in property <length> page-action-width: 169px;
+    in property <length> window-width: 1200px;
+    in-out property <string> search-text <=> search.text;
+    out property <bool> searching: search.editing;
+    callback selected(string);
+    callback action(string);
+    callback row-action(string, string);
+    callback filter(string);
+    callback mode-changed(bool);
+    callback refresh();
+    callback close-detail();
+    public function focus-search() { if (root.search-hint != "") { search.focus-field(); } }
+
+    property <bool> narrow: self.window-width <= 640px;
+    property <bool> medium: self.window-width <= 1120px;
+    property <length> inset: self.narrow ? 12px : self.medium ? 22px : 32px;
+    property <length> heading-size: self.narrow ? 25.05px : 30px;
+    property <length> viewport-width: max(0px, chrome.visible-width - 10px);
+    property <bool> has-filters: self.search-hint != "" || self.mode-label != "";
+    property <bool> stack-toolbar: root.page-commands.length > 0 || root.show-refresh
+        ? root.viewport-width - 2 * root.inset < 280px + header-actions.natural-width
+        : false;
+
+    changed heading => { chrome.content-y = 0px; }
+    changed detail-open => {
+        if (root.detail-open && detail-card.y + chrome.content-y + 65px > chrome.visible-height) {
+            chrome.content-y = min(0px, max(chrome.visible-height - chrome.content-height, -detail-card.y));
+        }
+    }
+
+    chrome := ScrollView {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, page.preferred-height);
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: as-needed;
+
+        page := VerticalLayout {
+            x: (root.viewport-width - self.width) / 2;
+            y: 0px;
+            width: min(root.viewport-width, 1600px);
+            height: self.preferred-height;
+            padding-left: root.inset;
+            padding-right: root.inset;
+            padding-top: root.narrow ? 20px : root.medium ? 28px : 32px;
+            padding-bottom: root.narrow ? 32px : root.medium ? 36px : 48px;
+
+            Rectangle {
+                property <length> title-height: 1.17 * root.heading-size;
+                property <length> heading-height: self.title-height + (root.summary == "" ? 0px : 28.5px);
+                height: self.heading-height + 24px + (root.stack-toolbar ? header-actions.height + 12px : 0px);
+                Label {
+                    x: 0px; y: 0px;
+                    width: parent.width - (root.stack-toolbar ? 0px : header-actions.width + 16px);
+                    height: parent.title-height;
+                    text: root.heading;
+                    font-size: root.heading-size;
+                    font-weight: 600;
+                    letter-spacing: -0.035 * self.font-size;
+                }
+                if root.summary != "": Label {
+                    x: 0px; y: parent.title-height + 6px;
+                    width: parent.width - (root.stack-toolbar ? 0px : header-actions.width + 16px);
+                    height: 22.5px;
+                    text: root.summary;
+                    color: Palette.muted;
+                    font-size: 15px;
+                }
+                header-actions := PageCommands {
+                    button-width: root.page-action-width;
+                    visible: self.natural-width > 0px;
+                    x: root.stack-toolbar ? 0px : parent.width - self.width;
+                    y: root.stack-toolbar ? parent.heading-height + 12px : (parent.heading-height - self.height) / 2;
+                    width: min(parent.width, self.natural-width);
+                    commands: root.page-commands;
+                    show-refresh: root.show-refresh;
+                    refresh-glyph: root.refresh-glyph;
+                    busy: root.busy;
+                    activate(key) => { root.action(key); }
+                    refresh => { root.refresh(); }
+                }
+            }
+
+            Rectangle {
+                visible: root.has-filters;
+                property <bool> stacked: root.search-hint != "" && root.mode-label != ""
+                    && self.width < 235px + mode.natural-width + 12px;
+                height: !root.has-filters ? 0px : self.stacked ? 94px : 48px;
+
+                search := Field {
+                    visible: root.search-hint != "";
+                    x: 0px; y: 0px;
+                    width: min(320px, parent.stacked || root.mode-label == "" ? parent.width
+                        : parent.width - mode.natural-width - 12px);
+                    hint: root.search-hint;
+                    glyph: Art.search;
+                    has-glyph: true;
+                    edited => { root.filter(self.text); }
+                }
+                mode := ModeSwitch {
+                    visible: root.mode-label != "";
+                    x: parent.stacked ? 0px : parent.width - self.width;
+                    y: parent.stacked ? 46px : 0px;
+                    width: min(parent.width, self.natural-width);
+                    label: root.mode-label;
+                    checked: root.mode-enabled;
+                    enabled: !root.busy;
+                    toggle => { root.mode-changed(!root.mode-enabled); }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 20px;
+                if root.table-sections.length == 0: Label {
+                    height: 36px;
+                    text: root.busy ? "Loading…" : root.empty-text;
+                    color: Palette.muted;
+                }
+                for section in root.table-sections: InventoryTable {
+                    section: section;
+                    compact: root.compact-table;
+                    selected-key: root.detail-open ? root.selected-key : "";
+                    row-action(row-key, key) => { root.row-action(row-key, key); }
+                    action(key) => { root.action(key); }
+                }
+            }
+
+            detail-card := Rectangle {
+                visible: root.detail-open;
+                height: root.detail-open ? (root.detail-kind == "log" ? 340px : 260px) : 0px;
+                background: Palette.chrome;
+                border-radius: 12px;
+                border-width: root.detail-open ? 1px : 0px;
+                border-color: Palette.line;
+                clip: true;
+                property <length> inner-top: root.commands.length == 0 ? 48px : 50px + detail-actions.height;
+
+                Label {
+                    x: 15px; y: 7px;
+                    width: parent.width - 102px;
+                    height: 33px;
+                    text: root.detail-heading != "" ? root.detail-heading : "Details";
+                    font-size: 15px;
+                    font-weight: 620;
+                }
+                Control {
+                    x: parent.width - 75px; y: 8px;
+                    width: 62px; height: 28px;
+                    label: "Close";
+                    quiet: true;
+                    clicked => { root.close-detail(); }
+                }
+                detail-actions := PageCommands {
+                    visible: root.commands.length > 0;
+                    x: 15px; y: 46px;
+                    width: parent.width - 30px;
+                    commands: root.commands;
+                    button-width: 120px;
+                    busy: root.busy;
+                    activate(key) => { root.action(key); }
+                }
+                if root.detail-open && root.detail-kind == "log": Terminal {
+                    x: 15px; y: parent.inner-top;
+                    width: parent.width - 30px;
+                    height: parent.height - self.y - 14px;
+                    text: root.log-text;
+                }
+                if root.detail-open && root.detail-kind != "log": Readout {
+                    x: 15px; y: parent.inner-top;
+                    width: parent.width - 30px;
+                    height: parent.height - self.y - 14px;
+                    text: root.detail-text;
+                }
+            }
+        }
+    }
+}

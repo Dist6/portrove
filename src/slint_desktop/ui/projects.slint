@@ -1,0 +1,194 @@
+import { Control, Field, Glyph, Label, Palette } from "controls.slint";
+
+export struct NavItem { label: string, glyph: image, tint: color }
+export struct ProjectCard {
+    name: string, alias: string, host: string, path: string, initials: string,
+    logo: image, has-logo: bool, pinned: bool,
+    status: string, tint: color, port: string, context: string, temporary: bool, openable: bool, active: bool, runnable: bool
+}
+
+export global Art {
+    in property <image> search;
+    in property <image> add;
+    in property <image> chevron;
+    in property <image> bookmark;
+    in property <image> play;
+    in property <image> stop;
+    in property <image> settings;
+    in property <image> power;
+    in property <image> folder;
+    in property <image> close;
+    in property <image> image;
+    in property <image> trash;
+    in property <image> copy;
+    in property <image> edit;
+    in property <image> refresh;
+    in property <image> more;
+    in property <image> plug;
+    in property <image> open;
+    in property <image> overview;
+    in property <image> repository;
+    in property <image> stack;
+    in property <image> logs;
+    in property <image> link;
+    in property <image> clock;
+    in property <image> cpu;
+    in property <image> ram;
+    in property <image> port;
+    in property <image> disk;
+    in property <image> terminal;
+    in property <image> right;
+    in property <image> back;
+    in property <image> android;
+}
+
+export component ProjectMark inherits Rectangle {
+    in property <ProjectCard> project;
+    background: transparent;
+    border-radius: min(9px, self.width * 0.2);
+    if root.project.has-logo: Image {
+        width: parent.width * 1.0; height: parent.height * 1.0;
+        source: root.project.logo; image-fit: contain;
+    }
+    if !root.project.has-logo: Label {
+        width: parent.width; height: parent.height;
+        horizontal-alignment: center; color: Palette.secondary; font-weight: 620;
+        font-size: min(16px, parent.width * 0.52);
+        text: root.project.initials;
+    }
+}
+
+export component NavRow inherits Rectangle {
+    in property <string> label;
+    in property <image> glyph;
+    in property <color> tint: Palette.muted;
+    in property <color> label-color: Palette.secondary;
+    in property <length> label-size: 15px;
+    in property <bool> selected;
+    in property <bool> actionable;
+    callback clicked();
+    height: 36px;
+    border-radius: 6px;
+    background: root.selected || (root.actionable && hit.has-hover) ? Palette.selected : transparent;
+    Glyph { source: root.glyph; tint: root.tint; x: 10px; y: 10px; width: 16px; height: 16px; }
+    Label { text: root.label; color: root.label-color; font-size: root.label-size; x: 36px; width: parent.width - 40px; height: parent.height; }
+    hit := TouchArea { enabled: root.actionable; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component ProjectIconButton inherits Control {
+    width: 34px; height: 34px;
+    icon-only: true; quiet: true;
+    Tooltip {
+        Rectangle {
+            background: #303030; border-radius: 5px;
+            HorizontalLayout {
+                padding: 7px;
+                Label { text: root.label; font-size: 13px; }
+            }
+        }
+    }
+}
+
+component ProjectActions inherits HorizontalLayout {
+    in property <ProjectCard> project;
+    callback action(string);
+    spacing: 2px; height: 34px;
+    if root.project.openable: ProjectIconButton {
+        label: "Open in browser"; glyph: Art.open;
+        clicked => { root.action("open:" + root.project.alias); }
+    }
+    ProjectIconButton {
+        label: "Open project folder"; glyph: Art.folder; tint: Palette.secondary;
+        clicked => { root.action("folder:" + root.project.alias); }
+    }
+    if root.project.runnable: ProjectIconButton {
+        label: root.project.active ? "Stop project" : "Start project";
+        glyph: root.project.active ? Art.stop : Art.play;
+        tint: root.project.active ? #ff6378 : Palette.text;
+        clicked => { root.action((root.project.active ? "stop:" : "start:") + root.project.alias); }
+    }
+    if !root.project.runnable: Control {
+        label: "Set up"; label-size: 13px; width: 62px; side-padding: 6px;
+        clicked => { root.action("setup:" + root.project.alias); }
+    }
+}
+
+export component Tile inherits Rectangle {
+    in property <ProjectCard> project;
+    callback inspect();
+    callback action(string);
+    height: 118px;
+    border-width: 1px;
+    border-color: Palette.line;
+    border-radius: 11px;
+    background: tile-hit.has-hover ? Palette.surface : Palette.chrome;
+    accessible-role: button;
+    accessible-label: root.project.name;
+    accessible-action-default => { root.inspect(); }
+
+    ProjectMark {
+        x: 15px; y: 17px; width: 40px; height: 40px;
+        project: root.project;
+    }
+    Label {
+        x: 66px; y: 14px; width: parent.width - self.x - (root.project.pinned ? 36px : 15px); height: 23px;
+        text: root.project.name; font-weight: 600;
+    }
+    Label {
+        x: 66px; y: 39px; width: parent.width - self.x - (root.project.pinned ? 36px : 15px); height: 18px;
+        text: root.project.host; color: Palette.muted; font-size: 13px; font-family: "Geist Mono";
+    }
+    if root.project.pinned: Glyph {
+        x: parent.width - 29px; y: 30px; width: 14px; height: 14px; source: Art.bookmark;
+    }
+    tile-hit := TouchArea { width: parent.width; height: 73px; mouse-cursor: pointer; clicked => { root.inspect(); } }
+    Rectangle { y: 73px; width: parent.width; height: 1px; background: Palette.line; }
+    Rectangle { x: 15px; y: 92px; width: 6px; height: 6px; border-radius: 3px; background: root.project.tint; }
+    Label {
+        x: 28px; y: 74px; width: actions.x - self.x - 4px; height: 43px;
+        text: root.project.status + (root.project.port != "" ? "  ·  :" + root.project.port : "");
+        color: root.project.tint; font-size: 13px;
+    }
+    actions := ProjectActions {
+        x: parent.width - self.width - 8px; y: 78px; width: self.preferred-width;
+        project: root.project;
+        action(key) => { root.action(key); }
+    }
+}
+
+export component ProjectLine inherits Rectangle {
+    in property <ProjectCard> project;
+    in property <bool> dense;
+    callback inspect();
+    callback action(string);
+    height: dense ? 48px : 56px;
+    border-radius: 8px;
+    background: hit.has-hover || row-focus.has-focus ? Palette.selected : transparent;
+    accessible-role: button; accessible-label: project.name + ", " + project.status;
+    accessible-action-default => { root.inspect(); }
+    ProjectMark { x: 8px; width: 28px; height: 28px; project: root.project; }
+    Label {
+        x: 47px; y: parent.height / 2 - 21px; width: actions.x - self.x - 8px; height: 23px;
+        text: root.project.name; font-weight: 560; font-size: 15px;
+    }
+    Label {
+        x: 47px; y: parent.height / 2 + 2px; height: 19px; width: actions.x - self.x - 6px;
+        text: root.project.status + (root.project.temporary ? "  ·  " + root.project.context :
+              root.project.openable ? "  ·  " + root.project.host : root.project.port != "" ? "  ·  :" + root.project.port : "");
+        color: root.project.active || root.project.status == "Run failed" ? root.project.tint : Palette.muted;
+        font-size: 12.5px;
+    }
+    row-focus := FocusScope {
+        x: 0px; width: actions.x;
+        hit := TouchArea { mouse-cursor: pointer; clicked => { root.inspect(); } }
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.inspect(); return accept; }
+            return reject;
+        }
+    }
+    actions := ProjectActions {
+        x: parent.width - self.width - 6px; width: self.preferred-width;
+        project: root.project;
+        action(key) => { root.action(key); }
+    }
+}

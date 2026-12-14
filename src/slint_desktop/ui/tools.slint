@@ -1,0 +1,67 @@
+import { Control, Label, Palette } from "controls.slint";
+import { Art } from "projects.slint";
+import { ListView } from "std-widgets.slint";
+
+export struct ToolRow { title: string, note: string, button: string, key: string }
+
+export component ToolsSheet inherits Rectangle {
+    in property <image> qr;
+    in property <string> title;
+    in property <string> subtitle;
+    in property <[ToolRow]> rows;
+    in property <bool> busy;
+    in property <bool> back;
+    callback action(string);
+    background: #0000009c;
+    TouchArea { clicked => { root.action("close"); } }
+    Rectangle {
+        width: min(580px, parent.width - 24px);
+        height: min(610px, parent.height - 28px);
+        border-radius: 12px; border-width: 1px; border-color: Palette.border;
+        background: Palette.chrome;
+        TouchArea { }
+        if root.back: Control {
+            x: 8px; y: 12px; width: 34px; quiet: true; label: "Go back"; icon-only: true; glyph: Art.back;
+            clicked => { root.action("back"); }
+        }
+        Label {
+            x: root.back ? 48px : 18px; y: 13px; height: 32px; width: parent.width - self.x - 54px;
+            text: root.title; font-size: 18px; font-weight: 600;
+        }
+        Control {
+            x: parent.width - 44px; y: 12px; width: 34px; quiet: true; label: "Close"; icon-only: true; glyph: Art.close;
+            clicked => { root.action("close"); }
+        }
+        Label {
+            x: 18px; y: 49px; width: parent.width - 36px; height: 46px;
+            wrap: word-wrap; vertical-alignment: top; text: root.subtitle; color: Palette.muted; font-size: 13px;
+        }
+        if root.busy: Label { text: "Checking…"; color: Palette.secondary; }
+        if root.qr.width > 0: Image {
+            x: (parent.width - self.width) / 2; y: 98px;
+            width: min(264px, parent.width - 28px, parent.height - 114px); height: self.width;
+            source: root.qr; image-rendering: pixelated;
+        }
+        if !root.busy && root.qr.width == 0: ListView {
+            x: 8px; y: 98px; width: parent.width - 16px; height: parent.height - 110px;
+            horizontal-scrollbar-policy: always-off;
+            for item in root.rows: Rectangle {
+                height: 74px;
+                Rectangle { y: 0px; x: 10px; width: parent.width - 20px; height: 1px; background: Palette.line; }
+                Label {
+                    x: 10px; y: 9px; height: 21px; width: parent.width - (item.button == "" ? 20px : 124px);
+                    text: item.title; font-size: 14px; font-weight: 560;
+                }
+                Label {
+                    x: 10px; y: 31px; height: 36px; width: parent.width - (item.button == "" ? 20px : 124px);
+                    text: item.note; wrap: word-wrap; vertical-alignment: top; color: Palette.muted; font-size: 12.5px;
+                }
+                if item.button != "": Control {
+                    x: parent.width - 102px; y: 20px; width: 94px; height: 32px;
+                    label: item.button; side-padding: 5px; label-size: 13px;
+                    clicked => { root.action(item.key); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,500 @@
+import { Control, Field, Glyph, Label, Palette } from "controls.slint";
+import { Art } from "projects.slint";
+
+export struct EditorData {
+    name: string, alias: string, alias-manual: bool, path: string, command: string,
+    port: string, avd: string, inspect-only: bool, icon-mode: string, icon-data: string
+}
+
+export struct StackRow { title: string, summary: string }
+export struct EditorPreview { name: string, commands: [string], sections: [StackRow] }
+
+component FieldLabel inherits Label {
+    height: 22px; color: Palette.secondary;
+}
+
+component FormField inherits Field {
+    height: 36px; border-radius: 6px; background: Palette.chrome;
+}
+
+component Hint inherits Label {
+    color: Palette.muted; font-size: 13px; wrap: word-wrap;
+    overflow: clip; height: self.preferred-height;
+}
+
+component TapArea inherits FocusScope {
+    in property <string> label;
+    out property <bool> hovering: hit-area.has-hover;
+    callback triggered();
+    focus-on-click: false;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.triggered(); }
+    hit-area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.focus(); root.triggered(); }
+    }
+    key-pressed(event) => {
+        if (event.text == Key.Return || event.text == " ") { root.triggered(); return accept; }
+        return reject;
+    }
+}
+
+component Disclosure inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <image> leading;
+    in property <image> falling-back-to;
+    in property <bool> expanded;
+    in property <bool> project-mark;
+    callback toggled();
+    height: root.project-mark ? 43px : 37px;
+    forward-focus: hit;
+    background: hit.hovering ? #222222 : transparent;
+    border-width: hit.has-focus ? 1px : 0px; border-color: Palette.orange;
+    border-radius: 5px;
+
+    Rectangle {
+        x: 0px; y: (parent.height - self.height) / 2;
+        width: root.project-mark ? 27px : 18px; height: self.width;
+        border-radius: 5px; background: root.project-mark ? Palette.selected : transparent;
+        if root.leading.width > 0: Image {
+            width: root.project-mark ? 20px : 18px; height: self.width;
+            source: root.leading; image-fit: contain;
+        }
+        if root.leading.width == 0 && root.falling-back-to.width > 0: Glyph {
+            width: 14px; height: 14px; source: root.falling-back-to;
+        }
+    }
+    Label {
+        x: root.project-mark ? 36px : 26px; height: parent.height;
+        width: parent.width - self.x - (root.value == "" ? 22px : 104px);
+        text: root.label; color: Palette.secondary; font-weight: 500;
+    }
+    if root.value != "": Label {
+        x: parent.width - 101px; width: 79px; height: parent.height;
+        text: root.value; font-size: 13px; color: Palette.muted; horizontal-alignment: right;
+    }
+    Glyph {
+        x: parent.width - 13px; y: (parent.height - self.height) / 2;
+        width: 13px; height: 13px; source: Art.chevron;
+        transform-rotation: root.expanded ? 180deg : 0deg;
+    }
+    hit := TapArea { label: root.label; triggered => { root.toggled(); } }
+}
+
+component RunChoice inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback chosen();
+    height: 41px;
+    border-radius: 7px; border-width: 1px;
+    border-color: root.selected || hit.has-focus ? Palette.orange : Palette.border;
+    background: hit.hovering ? #222222 : Palette.surface;
+    forward-focus: hit;
+
+    Rectangle {
+        x: 10px; y: (parent.height - self.height) / 2;
+        width: 14px; height: 14px; border-radius: 7px; border-width: 1px;
+        border-color: root.selected ? Palette.orange : #747474;
+        background: root.selected ? #493316 : #414141;
+        if root.selected: Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Palette.orange; }
+    }
+    Label {
+        x: 32px; width: parent.width - 39px; height: parent.height;
+        text: root.label; color: Palette.secondary; font-size: root.width < 178px ? 13px : 15px;
+    }
+    hit := TapArea {
+        accessible-role: radio-button;
+        accessible-checked: root.selected;
+        label: root.label;
+        triggered => { root.chosen(); }
+    }
+}
+
+component CommandChoice inherits Rectangle {
+    in property <string> command;
+    in property <bool> selected;
+    in property <length> available-width;
+    callback chosen();
+    width: min(root.available-width, command-text.preferred-width + 20px);
+    height: 30px;
+    border-radius: 7px; border-width: 1px;
+    border-color: hit.has-focus || root.selected ? Palette.orange : Palette.border;
+    background: root.selected || hit.hovering ? Palette.selected : Palette.surface;
+    forward-focus: hit;
+
+    command-text := Label {
+        x: 10px; width: max(1px, parent.width - 20px); height: parent.height;
+        font-size: 13px; font-family: "Geist Mono"; text: root.command; color: Palette.secondary;
+    }
+    hit := TapArea { label: root.command; triggered => { root.chosen(); } }
+}
+
+component StackFact inherits VerticalLayout {
+    in property <string> title;
+    in property <string> summary;
+    spacing: 1px;
+    if root.title != "": Hint { text: root.title; }
+    if root.title != "": Hint {
+        text: root.summary; font-size: 14px;
+        color: root.summary == "Not detected" ? Palette.muted : Palette.secondary;
+        font-weight: root.summary == "Not detected" ? 450 : 550;
+    }
+}
+
+component StackPreview inherits Rectangle {
+    in property <[StackRow]> sections;
+    private property <int> columns: self.width >= 455px ? 3 : 2;
+    height: facts.preferred-height;
+    border-radius: 8px; border-width: 1px; border-color: Palette.line; background: Palette.chrome;
+
+    facts := VerticalLayout {
+        width: parent.width; height: parent.height; padding: 14px; spacing: 8px;
+        FieldLabel { text: "Detected stack"; height: 18px; font-size: 14px; font-weight: 640; color: Palette.text; }
+        for row in ceil(root.sections.length / root.columns): HorizontalLayout {
+            spacing: 14px;
+            for column in root.columns: StackFact {
+                property <int> index: row * root.columns + column;
+                title: index < root.sections.length ? root.sections[index].title : "";
+                summary: index < root.sections.length ? root.sections[index].summary : "";
+                horizontal-stretch: 1;
+                width: (parent.width - (root.columns - 1) * 14px) / root.columns;
+            }
+        }
+    }
+}
+
+export component ProjectEditor inherits Rectangle {
+    in-out property <EditorData> data;
+    in property <EditorPreview> preview;
+    in property <bool> busy;
+    in property <string> error-text;
+    in property <bool> editing;
+    in property <[string]> avds;
+    in property <image> icon-preview;
+    in property <string> dashboard-port;
+    private property <bool> avds-open;
+    private property <bool> icon-open;
+    private property <bool> runtime-open: root.data.port != "" || root.data.avd != "";
+    private property <bool> compact: panel.width < 430px;
+    private property <length> inset: root.compact ? 16px : 24px;
+    private property <string> icon-source: root.data.icon-mode == "initials" ? "Use initials" :
+        root.data.icon-mode == "custom" ? "Custom image" : "Automatic";
+    callback action(string, string);
+
+    background: #000000aa;
+    init => { project-folder.focus-field(); }
+    public function focus-folder() { project-folder.focus-field(); }
+
+    function inspect-folder() {
+        folder-check.stop();
+        if (root.data.path != "") { root.action("inspect", root.data.path); }
+    }
+
+    folder-check := Timer {
+        interval: 350ms; running: false;
+        triggered => { root.inspect-folder(); }
+    }
+    TouchArea {}
+
+    panel := Rectangle {
+        width: min(parent.width - 24px, 620px);
+        height: min(parent.height - 24px, form.preferred-height + 64px);
+        border-radius: 14px;
+        background: Palette.surface;
+        clip: true;
+
+        body := Flickable {
+            x: 0px; y: 0px; width: parent.width;
+            height: max(0px, parent.height - 64px - (root.error-text == "" ? 0px : error-message.height + 20px));
+            content-width: self.width;
+            content-height: form.preferred-height;
+
+            form := VerticalLayout {
+                x: root.inset; y: 0px; width: body.width - 2 * root.inset - 10px;
+                height: self.preferred-height;
+                padding-top: root.inset; padding-bottom: 14px; spacing: root.compact ? 9px : 14px;
+
+                HorizontalLayout {
+                    height: 34px;
+                    Label {
+                        text: root.editing ? "Edit project" : "Add project";
+                        font-size: 18px; font-weight: 640; horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        width: 34px; height: 34px; border-radius: 7px;
+                        border-width: close-hit.has-focus ? 1px : 0px; border-color: Palette.orange;
+                        background: close-hit.hovering ? #222222 : transparent;
+                        Glyph { width: 17px; height: 17px; source: Art.close; tint: Palette.secondary; }
+                        close-hit := TapArea { label: "Close dialog"; triggered => { root.action("close", ""); } }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 6px;
+                    FieldLabel { text: "Project folder"; }
+                    HorizontalLayout {
+                        height: 36px; spacing: 8px;
+                        project-folder := FormField {
+                            horizontal-stretch: 1; hint: "C:\\Dev\\my-app"; text: root.data.path;
+                            edited => {
+                                folder-check.stop();
+                                root.data.path = self.text;
+                                root.action("path", self.text);
+                                if (self.text != "") { folder-check.start(); }
+                            }
+                            accepted => { root.inspect-folder(); }
+                        }
+                        Control {
+                            width: 107px; height: 36px; label: "Browse…"; glyph: Art.folder; has-glyph: true;
+                            clicked => { folder-check.stop(); root.action("browse-folder", root.data.path); }
+                        }
+                    }
+                    if !root.compact || root.busy || root.preview.sections.length == 0: Hint {
+                        text: root.busy ? "Working…" : root.preview.sections.length > 0 ? "Folder checked. Review the settings below." :
+                            "Choose the folder that contains your app. Portrove will look for startup commands.";
+                    }
+                }
+
+                if !root.editing: VerticalLayout {
+                    spacing: 8px;
+                    accessible-role: radio-group;
+                    accessible-label: "How do you want to use it?";
+                    FieldLabel { text: "How do you want to use it?"; font-weight: 550; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        RunChoice {
+                            label: "Run locally"; selected: !root.data.inspect-only;
+                            width: (parent.width - 12px) / 2;
+                            chosen => { root.data.inspect-only = false; }
+                        }
+                        RunChoice {
+                            label: "View only"; selected: root.data.inspect-only;
+                            width: (parent.width - 12px) / 2;
+                            chosen => { root.data.inspect-only = true; }
+                        }
+                    }
+                }
+
+                if !root.editing && root.data.inspect-only: Hint {
+                    text: "See the code history and tools this project uses. You can set up a launch command later in Edit.";
+                }
+                if root.editing || !root.data.inspect-only: VerticalLayout {
+                    spacing: 7px;
+                    FieldLabel { text: "Startup command"; }
+                    if root.preview.commands.length > 0: FlexboxLayout {
+                        spacing: 6px;
+                        for command in root.preview.commands: CommandChoice {
+                            command: command; available-width: form.width; selected: root.data.command == command;
+                            chosen => { root.data.command = command; command-field.focus-field(); }
+                        }
+                    }
+                    command-field := FormField {
+                        hint: root.preview.commands.length > 0 ? "Choose a suggestion or type a command" : "For example, npm run dev"; text: root.data.command;
+                        edited => { root.data.command = self.text; }
+                    }
+                    Hint {
+                        text: root.editing && root.data.command == "" ? "Choose a suggestion or enter a command to enable Start." : root.data.command != "" ? "Saving won’t run this command. Use Start when you’re ready." :
+                            root.preview.commands.length > 0 ? "Choose a command above, or use View only to decide later." :
+                            root.preview.sections.length > 0 ? "No startup command found. Choose View only to add it now." :
+                            "Unsure what to enter? Choose View only and set this up later.";
+                    }
+                    Rectangle { height: 1px; background: Palette.line; }
+                    Disclosure {
+                        label: "Port and Android emulator";
+                        leading: Art.android; expanded: root.runtime-open;
+                        toggled => {
+                            root.runtime-open = !root.runtime-open;
+                            if (root.runtime-open && root.avds.length == 0) { root.action("avds", ""); }
+                        }
+                    }
+                    if root.runtime-open: VerticalLayout {
+                        spacing: 7px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout {
+                                width: (parent.width - 12px) / 2; spacing: 6px;
+                                FieldLabel { text: "App port"; }
+                                FormField {
+                                    hint: "Automatic"; text: root.data.port;
+                                    edited => { root.data.port = self.text; }
+                                }
+                            }
+                            VerticalLayout {
+                                width: (parent.width - 12px) / 2; spacing: 6px;
+                                FieldLabel { text: "Android emulator"; }
+                                FormField {
+                                    hint: "AVD name"; text: root.data.avd;
+                                    edited => { root.data.avd = self.text; }
+                                }
+                            }
+                        }
+                        if root.avds.length > 0: Control {
+                            label: root.avds-open ? "Hide available emulators" : "Choose an emulator";
+                            clicked => { root.avds-open = !root.avds-open; }
+                        }
+                        for avd in root.avds-open ? root.avds : []: Control {
+                            label: avd; selected: avd == root.data.avd;
+                            clicked => { root.data.avd = avd; root.avds-open = false; }
+                        }
+                        Hint {
+                            text: "Leave the port blank for automatic selection. Your command must use the PORT variable or listen on the port you set.";
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            spacing: 6px; horizontal-stretch: 1; width: (parent.width - 12px) / 2;
+                            FieldLabel { text: "Name"; }
+                            FormField {
+                                hint: "My app"; text: root.data.name;
+                                edited => { root.data.name = self.text; root.action("name", self.text); }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px; horizontal-stretch: 1; width: (parent.width - 12px) / 2;
+                            FieldLabel { text: "Local address"; }
+                            FormField {
+                                hint: "my-app"; text: root.data.alias;
+                                edited => { root.data.alias = self.text; root.data.alias-manual = self.text != ""; }
+                            }
+                        }
+                    }
+                    if root.data.alias != "": Hint {
+                        text: "Local address " + root.data.alias + ".localhost"
+                            + (root.dashboard-port == "" ? "" : ":" + root.dashboard-port);
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 0px;
+                    Rectangle { height: 1px; background: Palette.line; }
+                    Disclosure {
+                        label: "Project icon"; value: root.data.icon-mode == "initials" ? "Initials" :
+                            root.data.icon-mode == "custom" ? "Custom" : "Automatic";
+                        leading: root.icon-preview; falling-back-to: Art.image;
+                        project-mark: true; expanded: root.icon-open;
+                        toggled => { root.icon-open = !root.icon-open; }
+                    }
+                    if root.icon-open: VerticalLayout {
+                        spacing: 6px; padding-bottom: 12px;
+                        FieldLabel { text: "Icon source"; }
+                        HorizontalLayout {
+                            height: 36px; spacing: 8px;
+                            icon-picker := Rectangle {
+                                horizontal-stretch: 1; height: 36px;
+                                border-radius: 6px; border-width: 1px; background: Palette.chrome;
+                                border-color: source-hit.has-focus ? Palette.orange : #6b6b6b;
+                                Label {
+                                    x: 11px; width: parent.width - 36px; height: parent.height; text: root.icon-source;
+                                }
+                                Glyph {
+                                    x: parent.width - 18px; y: 12px; width: 13px; height: 13px;
+                                    source: Art.chevron; tint: Palette.secondary;
+                                }
+                                source-hit := TapArea {
+                                    label: "Icon source";
+                                    accessible-role: combobox;
+                                    accessible-value: root.icon-source;
+                                    triggered => { icon-menu.show(); }
+                                }
+                                icon-menu := PopupWindow {
+                                    x: 0px; y: icon-picker.height + 4px;
+                                    width: icon-picker.width; height: 108px;
+                                    close-policy: close-on-click-outside;
+                                    Rectangle {
+                                        width: parent.width; height: parent.height;
+                                        border-radius: 7px; border-width: 1px; border-color: Palette.border;
+                                        background: Palette.chrome;
+                                        VerticalLayout {
+                                            padding: 4px; spacing: 2px;
+                                            for mode[index] in ["auto", "initials", "custom"]: Control {
+                                                label: ["Automatic", "Use initials", "Custom image"][index];
+                                                height: 32px; selected: root.data.icon-mode == mode;
+                                                clicked => {
+                                                    root.data.icon-mode = mode;
+                                                    icon-menu.close();
+                                                    root.action("icon-mode", mode);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if root.data.icon-mode == "custom": Control {
+                                width: 150px; height: 36px; label: "Choose image…"; glyph: Art.image; has-glyph: true;
+                                clicked => { root.action("browse-icon", ""); }
+                            }
+                        }
+                        if root.data.icon-mode == "auto": Hint {
+                            text: "Portrove uses a local logo or favicon when one is available.";
+                        }
+                        if root.data.icon-mode == "custom": Hint {
+                            text: root.data.icon-data == "" ? "Choose an image." : "This image is saved on this device.";
+                        }
+                    }
+                    Rectangle { height: 1px; background: Palette.line; }
+                }
+
+                if root.preview.sections.length > 0: StackPreview { sections: root.preview.sections; }
+            }
+        }
+
+        if body.content-height > body.height: Rectangle {
+            x: parent.width - 15px; y: 8px; width: 14px; height: body.height - 16px;
+            property <length> thumb-height: min(self.height, max(28px, self.height * body.height / body.content-height));
+            property <length> travel: self.height - self.thumb-height;
+
+            function scroll-at(position: length) {
+                if (self.travel > 0px) {
+                    body.content-y = -(body.content-height - body.height) * clamp((position - self.thumb-height / 2) / self.travel, 0, 1);
+                }
+            }
+
+            Rectangle {
+                x: 4px; width: 6px; height: parent.thumb-height; border-radius: 3px;
+                y: parent.travel * clamp(-body.content-y / max(1px, body.content-height - body.height), 0, 1);
+                background: scroll-touch.has-hover || scroll-touch.pressed ? #8a8a8a : #5b5b5b;
+            }
+            scroll-touch := TouchArea {
+                pointer-event(event) => {
+                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                        parent.scroll-at(self.mouse-y);
+                    }
+                }
+                moved => { if (self.pressed) { parent.scroll-at(self.mouse-y); } }
+            }
+        }
+
+        error-message := Hint {
+            visible: root.error-text != "";
+            x: root.inset; y: parent.height - self.height - 74px; width: parent.width - 2 * root.inset;
+            text: root.error-text; color: #ff8194;
+        }
+        Rectangle { x: 0px; y: parent.height - 64px; width: parent.width; height: 1px; background: Palette.line; }
+        HorizontalLayout {
+            x: root.inset; y: parent.height - 52px; width: parent.width - 2 * root.inset - 10px;
+            height: 34px; spacing: 7px;
+            if root.editing: Control {
+                label: "Remove"; glyph: Art.trash; has-glyph: !root.compact; width: root.compact ? 72px : 98px;
+                label-size: root.compact ? 13px : 15px; side-padding: 6px;
+                tint: #ff8194; enabled: !root.busy; clicked => { root.action("remove", ""); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Control {
+                label: "Cancel"; width: root.compact ? 62px : 70px; label-size: root.compact ? 13px : 15px; side-padding: 6px; border-width: 0px; background: transparent;
+                clicked => { root.action("close", ""); }
+            }
+            Control {
+                label: root.editing ? "Save changes" : "Add project"; width: root.compact ? 108px : root.editing ? 122px : 110px;
+                label-size: root.compact ? 13px : 15px; side-padding: 6px; enabled: !root.busy && root.data.path != ""; primary: true;
+                clicked => { folder-check.stop(); root.action("save", ""); }
+            }
+        }
+    }
+}

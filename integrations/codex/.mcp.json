@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "portrove": {
+      "command": "portrove.exe",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

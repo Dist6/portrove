@@ -1,0 +1,118 @@
+export global Palette {
+    out property <color> canvas: #171717;
+    out property <color> chrome: #181818;
+    out property <color> surface: #1b1b1b;
+    out property <color> selected: #252525;
+    out property <color> line: #2b2b2b;
+    out property <color> border: #3a3a3a;
+    out property <color> text: #fcfcfc;
+    out property <color> secondary: #dedede;
+    out property <color> muted: #aaaaaa;
+    out property <color> green: #40e586;
+    out property <color> orange: #ffad68;
+}
+
+export component Label inherits Text {
+    color: Palette.text;
+    font-family: "Geist";
+    font-size: 15px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Glyph inherits Image {
+    in property <color> tint: Palette.muted;
+    image-fit: contain;
+    colorize: root.tint;
+}
+
+export component Control inherits Rectangle {
+    in property <string> label;
+    in property <image> glyph;
+    in property <bool> has-glyph: false;
+    in property <bool> primary: false;
+    in property <bool> quiet: false;
+    in property <bool> icon-only: false;
+    in property <bool> selected: false;
+    in property <bool> enabled: true;
+    in property <color> tint: root.primary ? Palette.canvas : Palette.text;
+    in property <length> side-padding: 10px;
+    in property <length> label-size: 15px;
+    callback clicked();
+
+    height: 34px;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: focus.has-focus || root.selected ? Palette.orange : root.primary ? Palette.text : root.quiet ? transparent : Palette.border;
+    background: root.primary ? (hit.has-hover ? #e6e6e6 : Palette.text)
+        : hit.has-hover || root.selected ? Palette.selected : root.quiet ? transparent : Palette.surface;
+    opacity: root.enabled ? 1 : 0.55;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: focus;
+
+    if root.icon-only: Glyph {
+        source: root.glyph; tint: root.tint; width: 16px; height: 16px;
+    }
+    if !root.icon-only: HorizontalLayout {
+        padding-left: root.side-padding; padding-right: root.side-padding;
+        spacing: 6px;
+        if root.has-glyph: Glyph { source: root.glyph; tint: root.tint; width: 15px; height: 15px; y: 9px; }
+        Label { text: root.label; color: root.tint; font-size: root.label-size; font-weight: 500; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        hit := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { focus.focus(); root.clicked(); }
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component Field inherits Rectangle {
+    in property <string> hint;
+    in property <image> glyph;
+    in property <bool> has-glyph: false;
+    in-out property <string> text <=> input.text;
+    callback edited();
+    callback accepted();
+    out property <bool> editing: input.has-focus;
+    forward-focus: input;
+    public function focus-field() { input.focus(); }
+
+    height: 34px;
+    border-width: 1px;
+    border-color: input.has-focus ? Palette.orange : #424242;
+    border-radius: 8px; background: #121212;
+
+    if root.has-glyph: Glyph { x: 12px; y: 9px; width: 16px; height: 16px; source: root.glyph; }
+    if root.text == "": Label {
+        x: root.has-glyph ? 35px : 12px;
+        width: parent.width - self.x - 12px;
+        height: parent.height;
+        text: root.hint; font-size: 13px;
+        color: Palette.muted;
+    }
+    input := TextInput {
+        x: root.has-glyph ? 35px : 12px;
+        width: parent.width - self.x - 12px;
+        height: parent.height;
+        vertical-alignment: center;
+        single-line: true;
+        font-family: "Geist";
+        font-size: 13px;
+        color: Palette.text;
+        selection-background-color: #84541f;
+        selection-foreground-color: Palette.text;
+        accessible-label: root.hint;
+        edited => { root.edited(); }
+        accepted => { root.accepted(); }
+    }
+}

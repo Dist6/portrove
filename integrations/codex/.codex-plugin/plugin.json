@@ -1,0 +1,12 @@
+{
+  "name": "portrove",
+  "version": "0.1.1",
+  "description": "Run, inspect and release local development services on Windows with Portrove.",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Portrove",
+    "shortDescription": "Manage local projects and temporary test runs."
+  }
+}

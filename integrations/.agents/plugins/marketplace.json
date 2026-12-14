@@ -1,0 +1,20 @@
+{
+  "name": "portrove-local",
+  "interface": {
+    "displayName": "Portrove local plugins"
+  },
+  "plugins": [
+    {
+      "name": "portrove",
+      "source": {
+        "source": "local",
+        "path": "./codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

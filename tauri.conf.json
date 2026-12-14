@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Portrove",
+  "identifier": "local.portrove.desktop",
+  "build": { "frontendDist": "ui" },
+  "app": { "windows": [] },
+  "bundle": { "active": false, "icon": ["icons/portrove.ico"] }
+}

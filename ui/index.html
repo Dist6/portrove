@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Portrove</title>
+  <link rel="icon" href="/portrove-logo.png" type="image/png">
+  <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div id="startup" class="startup" role="status">
+    <img src="/portrove-logo.png" alt="" width="72" height="72"><strong>Portrove</strong>
+    <p>Preparing your local workspace…</p>
+    <progress aria-label="Preparing workspace"></progress>
+  </div>
+  <header class="topbar" inert>
+    <button id="home" class="brand" type="button" title="Open Projects"><img class="brand-mark" src="/portrove-logo.png" alt="" width="40" height="40"><span>Portrove</span></button>
+    <div class="top-actions">
+      <button id="workspace-activity" class="workspace-activity" type="button" title="Portrove-managed runs. Open Processes." aria-label="Open Processes">
+        <span class="activity-count"><span class="dot"></span><span id="active-count">0 running</span></span>
+        <span class="header-metric cpu-metric">CPU <strong id="active-cpu">0%</strong></span>
+        <span class="header-metric ram-metric">RAM <strong id="active-ram">0 B</strong></span>
+      </button>
+      <button id="quick-switch" class="button icon quiet" type="button" aria-label="Quick switch" title="Quick switch (Ctrl+K)"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#magnifer"></use></svg></button>
+    </div>
+  </header>
+  <div class="workspace" inert>
+    <aside class="sidebar" aria-label="Navigation">
+      <nav class="side-actions" aria-label="Workspace">
+        <button type="button" class="side-button" data-page="inventory"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#folder"></use></svg><span>Projects</span></button>
+        <button type="button" class="side-button" data-page="ports"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#server-2"></use></svg><span>TCP ports</span></button>
+        <button type="button" class="side-button" data-page="processes"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#cpu"></use></svg><span>Processes</span></button>
+        <button type="button" class="side-button" data-page="android"><img class="android-mark" src="/brands/android.svg" alt=""><span>Android</span></button>
+        <button type="button" class="side-button" data-page="activity"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#history"></use></svg><span>Activity</span></button>
+      </nav>
+      <div class="sidebar-projects" hidden>
+        <h2>Switch project</h2>
+        <nav id="projects" class="projects" aria-label="Switch project"></nav>
+      </div>
+      <div class="sidebar-footer">
+        <button type="button" class="side-button" data-page="settings" title="Settings"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6m6 4v6" stroke-linecap="round"/></svg><span>Settings</span></button>
+        <button id="shutdown" type="button" class="side-button shutdown" title="Quit Portrove"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#power"></use></svg><span>Quit Portrove</span></button>
+      </div>
+    </aside>
+    <div class="content">
+      <p id="offline" role="status" hidden>Portrove lost its local connection. Reconnecting…</p>
+      <div id="older-supervisor" class="supervisor-alert" role="status" hidden><svg class="glyph" aria-hidden="true"><use href="/solar.svg#info-circle"></use></svg><p><strong>Restart Portrove to enable run diagnostics.</strong> Finish any active runs, then quit and reopen the app.</p></div>
+      <main id="main" tabindex="-1" aria-label="Workspace view"></main>
+    </div>
+  </div>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <dialog id="project-dialog" aria-labelledby="project-dialog-title">
+    <form id="project-form">
+      <div class="dialog-head"><h2 id="project-dialog-title">Add project</h2><button class="button icon quiet close dialog-close" type="button" aria-label="Close dialog" title="Close dialog"></button></div>
+      <div class="folder-field">
+        <label for="project-path">Project folder</label>
+        <div class="folder-input">
+          <input id="project-path" name="path" required spellcheck="false" placeholder="C:\Dev\my-app" aria-describedby="folder-hint" autofocus>
+          <button id="browse-folder" class="button" type="button" hidden><svg class="glyph" aria-hidden="true"><use href="/solar.svg#folder"></use></svg>Browse…</button>
+        </div>
+        <p id="folder-hint" class="field-note" role="status">Choose a folder or enter its full path.</p>
+      </div>
+      <section id="stack-preview" class="stack-preview" aria-labelledby="stack-preview-title" hidden></section>
+      <div class="field-row">
+        <label>Name<input name="name" required maxlength="120" placeholder="My app"></label>
+        <label>Local alias<input name="alias" required maxlength="60" pattern="[a-z0-9]+(?:\x2d[a-z0-9]+)*" spellcheck="false" placeholder="my-app" aria-describedby="alias-preview"></label>
+      </div>
+      <p id="alias-preview" class="field-note" hidden></p>
+      <details id="project-icon-options" class="project-icon-options">
+        <summary><span id="project-icon-preview" aria-hidden="true"></span><span>Project icon</span><span id="project-icon-mode" class="muted"></span></summary>
+        <div class="icon-picker">
+          <label>Icon source<select id="project-icon-source"><option value="auto">Automatic</option><option value="initials">Use initials</option><option value="custom">Custom image</option></select></label>
+          <button id="choose-project-icon" class="button" type="button" hidden>Choose image…</button>
+          <input id="project-icon-file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.ico,.svg" hidden>
+          <p id="project-icon-note" class="field-note" role="status"></p>
+        </div>
+      </details>
+      <fieldset class="run-choice">
+        <legend>How will you use this project?</legend>
+        <div class="field-row">
+          <label><input type="radio" name="mode" value="run" checked><span>Run and monitor</span></label>
+          <label><input type="radio" name="mode" value="inspect"><span>Inspect only</span></label>
+        </div>
+      </fieldset>
+      <div id="run-settings" class="run-settings">
+        <label>Startup command<input name="command" spellcheck="false" placeholder="npm run dev" aria-describedby="command-hint"></label>
+        <p id="command-hint" class="field-note">Select a project folder to check for startup scripts.</p>
+        <div id="command-suggestions" class="command-suggestions" aria-label="Suggested commands" hidden></div>
+        <details id="run-options" class="run-options">
+          <summary><img class="android-mark" src="/brands/android.svg" alt=""> Port and Android emulator</summary>
+          <div class="field-row">
+            <label>App port<input name="port" type="number" min="1" max="65535" placeholder="Automatic"></label>
+            <label>Android emulator<input name="avd" list="avds" spellcheck="false" placeholder="AVD name"><datalist id="avds"></datalist></label>
+          </div>
+          <p class="field-note">Automatic mode passes <code>PORT</code> to your command and can discover a single local listener. Enter an app port to use a specific listener.</p>
+        </details>
+      </div>
+      <p id="inspect-hint" class="field-note" hidden>You can view the repository, worktrees and versions, and add a startup command later.</p>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><button class="button quiet close" type="button">Cancel</button><button type="submit" class="button primary">Save project</button></div>
+    </form>
+  </dialog>
+  <dialog id="quick-dialog" aria-label="Quick switch">
+    <div class="quick-content">
+      <div class="quick-header"><input id="quick-query" type="search" placeholder="Find a project or view…" aria-label="Find a project or view" autofocus><button class="button icon quiet close dialog-close" type="button" aria-label="Close quick switch"></button></div>
+      <div id="quick-results" aria-label="Quick switch results"></div>
+    </div>
+  </dialog>
+  <dialog id="integrations-dialog" aria-labelledby="integrations-title">
+    <div class="dialog-content">
+      <div class="dialog-head"><h2 id="integrations-title">Connect an MCP client</h2><button class="button icon quiet close dialog-close" type="button" aria-label="Close dialog" title="Close dialog"></button></div>
+      <fieldset class="client-options"><legend class="sr-only">Choose a client</legend>
+        <label><input type="radio" name="mcp-client" value="codex" checked autofocus><img src="/brands/codex.png" alt=""><span>Codex</span></label>
+        <label><input type="radio" name="mcp-client" value="antigravity"><img src="/brands/antigravity.svg" alt=""><span>Antigravity</span></label>
+        <label><input type="radio" name="mcp-client" value="claude"><img src="/brands/claude.png" alt=""><span>Claude Code</span></label>
+        <label><input type="radio" name="mcp-client" value="other"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#plug-circle"></use></svg><span>Other MCP</span></label>
+      </fieldset>
+      <p class="field-note">Paste the prompt into a chat on this Windows PC.</p>
+      <section class="prompt-panel" aria-labelledby="prompt-title">
+        <div class="prompt-toolbar"><h3 id="prompt-title">Setup prompt</h3><span id="copy-result" role="status"></span><button id="copy-prompt" type="button" class="button small" aria-label="Copy setup prompt"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#copy"></use></svg>Copy</button></div>
+        <pre id="mcp-prompt" tabindex="0"></pre>
+      </section>
+      <details class="manual-config"><summary>Manual setup</summary><pre id="mcp-config" tabindex="0" aria-label="MCP configuration"></pre><button id="copy-config" type="button" class="button">Copy configuration</button></details>
+    </div>
+  </dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <div class="dialog-content">
+      <div class="dialog-head"><h2 id="history-title">Run logs</h2><div class="actions"><button id="copy-history-log" type="button" class="button small"><svg class="glyph" aria-hidden="true"><use href="/solar.svg#copy"></use></svg><span>Copy logs</span></button><button class="button icon quiet close dialog-close" type="button" aria-label="Close dialog" title="Close dialog"></button></div></div>
+      <pre id="history-log" class="terminal" tabindex="0" aria-label="Run output"></pre>
+    </div>
+  </dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+    <form method="dialog" class="dialog-content">
+      <div class="dialog-head"><h2 id="confirm-title"></h2></div>
+      <p id="confirm-description"></p>
+      <div class="dialog-actions">
+        <button class="button quiet" type="submit" value="cancel" autofocus>Cancel</button>
+        <button id="confirm-accept" class="button danger" type="submit" value="accept"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

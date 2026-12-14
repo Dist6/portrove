@@ -1,0 +1,313 @@
+import { Control, Glyph, Label, Palette } from "controls.slint";
+import { Art, ProjectCard, ProjectMark } from "projects.slint";
+import { InventoryTable, TableSection } from "workspace.slint";
+import { Terminal } from "terminal.slint";
+
+export struct Fact { label: string, value: string, mono: bool }
+
+component FactRows inherits Rectangle {
+    in property <[Fact]> rows;
+    height: root.rows.length * 38px;
+    for fact[index] in root.rows: Rectangle {
+        x: 0px; y: index * 38px; width: parent.width; height: 38px;
+        Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Palette.line; }
+        Label { x: 0px; width: min(134px, parent.width * 0.43); height: parent.height; text: fact.label; font-size: 14px; color: Palette.muted; }
+        Label {
+            x: min(134px, parent.width * 0.43) + 6px;
+            width: max(0px, parent.width - self.x - 6px); height: parent.height;
+            text: fact.value; font-size: 14px; font-family: fact.mono ? "Geist Mono" : "Geist";
+        }
+    }
+}
+
+component DetailTab inherits Rectangle {
+    in property <string> label;
+    in property <image> glyph;
+    in property <bool> current;
+    callback activate();
+    height: 44px;
+    Control {
+        x: 0px; y: 4px; width: parent.width; height: 34px;
+        quiet: true; side-padding: 2px; glyph: root.glyph;
+        label-size: 13px; has-glyph: root.width >= 100px;
+        label: root.label; tint: root.current ? Palette.text : Palette.muted;
+        clicked => { root.activate(); }
+    }
+    if root.current: Rectangle {
+        x: 0px; y: parent.height - 2px; height: 2px;
+        width: parent.width - 10px; background: Palette.orange;
+    }
+}
+
+export component ProjectDetail inherits Rectangle {
+    in property <ProjectCard> project;
+    in property <string> tab;
+    in property <string> endpoint;
+    in property <bool> openable;
+    in property <[Fact]> runtime;
+    in property <[Fact]> metrics;
+    in property <[Fact]> environment;
+    in property <[Fact]> stack-summary;
+    in property <[Fact]> git-summary;
+    in property <[TableSection]> sections;
+    in property <styled-text> log-text;
+    in property <bool> log-ready;
+    in property <bool> log-available;
+    in property <int> log-lines;
+    in property <bool> compact-table;
+    callback selected(string);
+    callback action(string);
+    property <bool> menu-open;
+    private property <string> project-key: root.project.alias;
+    changed project-key => { root.menu-open = false; }
+
+    content := Flickable {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        content-width: self.width;
+        content-height: detail.y + detail.height + 48px;
+
+        detail := Rectangle {
+            x: root.width < 500px ? 12px : root.width < 915px ? 22px : 32px;
+            y: root.width < 500px ? 20px : 32px;
+            width: content.width - 2 * self.x - 10px;
+            property <bool> narrow: self.width < 570px;
+            height: tabs.y + tabs.height + 20px + max(overview.visible ? overview.height : 0px, data-view.visible ? data-view.height : 0px, log-view.visible ? log-view.height : 0px);
+
+            Control {
+                x: 0px; y: 4px; width: 32px; label: "Back to projects"; icon-only: true; glyph: Art.back; quiet: true;
+                clicked => { root.action("back"); }
+            }
+            ProjectMark { x: 36px; y: 6px; width: 30px; height: 30px; project: root.project; }
+            HorizontalLayout {
+                x: 76px; y: 0px; height: 36px;
+                width: max(0px, parent.width - self.x - (detail.narrow ? 0px : 220px));
+                spacing: 10px;
+                Label { text: root.project.name; font-size: detail.narrow ? 20px : 26px; font-weight: 600; }
+                if !detail.narrow: Rectangle { width: 6px; height: 6px; y: 15px; border-radius: 3px; background: root.project.tint; }
+                if !detail.narrow: Label { text: root.project.status; font-size: 13px; color: root.project.tint; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            Label {
+                x: 76px; y: 33px; height: 22px; font-size: 13px; color: Palette.muted;
+                width: max(0px, parent.width - self.x - (detail.narrow ? 0px : 220px));
+                text: root.project.path;
+            }
+            actions := Rectangle {
+                x: detail.narrow ? 0px : parent.width - self.width;
+                y: detail.narrow ? 69px : 15px; width: 201px; height: 34px;
+                Control { x: 0px; width: 72px; label: "Edit"; glyph: Art.edit; has-glyph: true; quiet: true; clicked => { root.action("edit"); } }
+                Control {
+                    x: 78px; width: 34px; label: "Project actions"; glyph: Art.more; icon-only: true; quiet: true;
+                    clicked => { root.menu-open = !root.menu-open; }
+                }
+                if root.project.runnable: Control {
+                    x: detail.narrow && !root.openable ? detail.width - 78px : 123px; width: 78px;
+                    label: root.project.active ? "Stop" : "Start";
+                    glyph: root.project.active ? Art.stop : Art.play;
+                    has-glyph: true; primary: !root.project.active;
+                    tint: root.project.active ? #ff6378 : Palette.canvas;
+                    clicked => { root.action(root.project.active ? "stop" : "start"); }
+                }
+            }
+            if detail.narrow && detail.width >= 380px: Control {
+                x: 210px; y: 69px; width: 76px; label: "Tools"; label-size: 13px; quiet: true;
+                glyph: Art.settings; has-glyph: true; clicked => { root.action("tools:home"); }
+            }
+            if detail.narrow && root.openable: Control {
+                x: parent.width - 92px; y: 69px; width: 92px; label: "Open app"; primary: true;
+                clicked => { root.action("open-url"); }
+            }
+            tabs := Rectangle {
+                x: 0px; y: detail.narrow ? 113px : 83px; width: parent.width; height: 44px;
+                Rectangle { x: 0px; y: 43px; height: 1px; width: parent.width; background: Palette.line; }
+                DetailTab { x: 0px; width: detail.narrow ? 85px : 103px; label: "Overview"; glyph: Art.overview; current: root.tab == "overview"; activate => { root.selected("overview"); } }
+                DetailTab { x: detail.narrow ? 85px : 107px; width: detail.narrow ? 95px : 116px; label: "Repository"; glyph: Art.repository; current: root.tab == "repository"; activate => { root.selected("repository"); } }
+                DetailTab { x: detail.narrow ? 180px : 224px; width: 70px; label: "Stack"; glyph: Art.stack; current: root.tab == "stack"; activate => { root.selected("stack"); } }
+                DetailTab { x: detail.narrow ? 250px : 309px; width: 65px; label: "Logs"; glyph: Art.logs; current: root.tab == "logs"; activate => { root.selected("logs"); } }
+                if !detail.narrow: Control {
+                    x: parent.width - 120px; y: 4px; width: 120px; label: "Project tools"; quiet: true; label-size: 13px;
+                    glyph: Art.settings; has-glyph: true; side-padding: 5px;
+                    clicked => { root.action("tools:home"); }
+                }
+            }
+            overview := Rectangle {
+                visible: root.tab == "overview";
+                x: 0px; y: tabs.y + tabs.height + 20px; width: parent.width;
+                property <bool> single: self.width < 760px;
+                height: max(summary.y + summary.height, environment.y + environment.height);
+
+                if !root.openable: Rectangle {
+                    x: 0px; y: 0px; width: parent.width; height: 76px;
+                    Label {
+                        x: 0px; y: 0px; height: 24px; width: parent.width;
+                        text: !root.project.runnable ? "Choose how to start" : root.project.status == "Stopped" ? "Ready to start" : root.project.status;
+                        font-size: 16px; font-weight: 600;
+                        color: root.project.status == "Run failed" ? #ff8080 : Palette.text;
+                    }
+                    Label {
+                        x: 0px; y: 27px; width: parent.width - (root.project.runnable ? 0px : 90px); height: 48px;
+                        wrap: word-wrap; font-size: 13px; color: Palette.secondary;
+                        text: !root.project.runnable ? "Browse the code history now or choose how to start this app." :
+                            root.project.status == "Run failed" ? "Use Tools → Diagnose to check the last error, or view Logs." :
+                            root.project.active ? "No web address available yet. Check Logs for details." :
+                            "Review the settings below. Only start projects you trust.";
+                    }
+                    if !root.project.runnable: Control {
+                        x: parent.width - 80px; y: 32px; width: 80px; label: "Set up"; primary: true;
+                        clicked => { root.action("edit"); }
+                    }
+                }
+                if root.openable: Rectangle {
+                    x: 0px; y: 0px; width: parent.width; height: 70px;
+                    border-width: 1px; border-color: Palette.line; border-radius: 11px;
+                    Glyph { x: 15px; y: 26px; width: 17px; height: 17px; source: Art.link; }
+                    Label { x: 43px; y: 10px; width: parent.width - 50px; height: 22px; text: "Local address"; color: Palette.muted; font-size: 13px; }
+                    Label {
+                        x: 43px; y: 34px; width: max(0px, parent.width - self.x - (detail.narrow ? 88px : 210px)); height: 23px;
+                        text: root.endpoint; font-family: "Geist Mono"; color: Palette.orange; font-size: 14px;
+                    }
+                    Control {
+                        x: parent.width - (detail.narrow ? 47px : 206px); y: 18px; width: detail.narrow ? 34px : 112px;
+                        label: "Copy URL"; has-glyph: true; glyph: Art.copy; quiet: true; icon-only: detail.narrow;
+                        clicked => { root.action("copy-url"); }
+                    }
+                    if root.openable && !detail.narrow: Control {
+                        x: parent.width - 90px; y: 18px; width: 75px; label: "Open"; glyph: Art.open; has-glyph: true;
+                        clicked => { root.action("open-url"); }
+                    }
+                }
+                runtime := Rectangle {
+                    x: 0px; y: 90px; width: overview.single ? parent.width : parent.width - summary.width - 24px;
+                    visible: root.project.active; height: self.visible ? 118px + runtime-facts.height : 0px;
+                    Glyph { x: 0px; y: 14px; width: 16px; height: 16px; source: Art.play; }
+                    Label { x: 22px; y: 6px; height: 30px; text: "Runtime"; font-weight: 600; }
+                    if root.project.temporary: Control {
+                        x: parent.width - 120px; y: 4px; width: 120px; label-size: 13px; label: "Keep running";
+                        clicked => { root.action("keep"); }
+                    }
+                    Rectangle { x: 0px; y: 43px; height: 1px; width: parent.width; background: Palette.line; }
+                    HorizontalLayout {
+                        x: 0px; y: 49px; width: parent.width; height: 64px;
+                        for metric[index] in root.metrics: Rectangle {
+                            horizontal-stretch: 1;
+                            if index > 0: Rectangle { x: 0px; width: 1px; height: parent.height; background: Palette.line; }
+                            Glyph {
+                                x: 7px; y: 10px; width: 14px; height: 14px;
+                                source: index == 0 ? Art.clock : index == 1 ? Art.port : index == 2 ? Art.cpu : Art.ram;
+                            }
+                            Label { x: 25px; y: 6px; width: parent.width - 29px; height: 23px; text: metric.label; font-size: 13px; color: Palette.muted; }
+                            Label { x: 7px; y: 30px; width: parent.width - 12px; height: 26px; text: metric.value; font-weight: 650; }
+                        }
+                    }
+                    runtime-facts := FactRows { x: 0px; y: 118px; width: parent.width; rows: root.runtime; }
+                }
+                environment := Rectangle {
+                    x: 0px; y: runtime.y + runtime.height + 12px; width: runtime.width;
+                    height: 44px + environment-facts.height;
+                    Glyph { x: 0px; y: 14px; width: 16px; height: 16px; source: Art.terminal; }
+                    Label { x: 22px; y: 6px; height: 30px; text: "Environment"; font-weight: 600; }
+                    Control {
+                        x: parent.width - 150px; y: 4px; width: 150px; label: "Measure size";
+                        glyph: Art.disk; has-glyph: true; quiet: true; side-padding: 3px;
+                        clicked => { root.action("disk"); }
+                    }
+                    environment-facts := FactRows { x: 0px; y: 44px; width: parent.width; rows: root.environment; }
+                }
+                summary := Rectangle {
+                    x: overview.single ? 0px : parent.width - self.width;
+                    y: overview.single ? environment.y + environment.height + 22px : 90px;
+                    width: overview.single ? parent.width : min(335px, parent.width * 0.33);
+                    height: 103px + stack-facts.height + git-facts.height;
+                    background: Palette.surface; border-radius: 11px;
+                    Glyph { x: 14px; y: 15px; width: 16px; height: 16px; source: Art.stack; }
+                    Label { x: 35px; y: 8px; width: parent.width - 132px; height: 30px; text: "Project stack"; font-weight: 600; }
+                    Control {
+                        x: parent.width - 106px; y: 5px; width: 91px; label: "Stack";
+                        quiet: true; glyph: Art.right; has-glyph: true; side-padding: 2px;
+                        clicked => { root.selected("stack"); }
+                    }
+                    stack-facts := FactRows { x: 14px; y: 49px; width: parent.width - 28px; rows: root.stack-summary; }
+                    Glyph { x: 14px; y: stack-facts.y + stack-facts.height + 13px; width: 16px; height: 16px; source: Art.repository; }
+                    Label { x: 35px; y: stack-facts.y + stack-facts.height + 5px; height: 30px; text: "Local Git"; font-weight: 600; }
+                    Control {
+                        x: parent.width - 133px; y: stack-facts.y + stack-facts.height + 2px; width: 118px;
+                        label: "View repository"; quiet: true; glyph: Art.right; has-glyph: true; side-padding: 2px;
+                        clicked => { root.selected("repository"); }
+                    }
+                    git-facts := FactRows { x: 14px; y: stack-facts.y + stack-facts.height + 42px; width: parent.width - 28px; rows: root.git-summary; }
+                }
+            }
+            data-view := Rectangle {
+                visible: root.tab == "stack" || root.tab == "repository";
+                x: 0px; y: tabs.y + tabs.height + 20px; width: parent.width;
+                height: tables.preferred-height;
+                tables := VerticalLayout {
+                    x: 0px; y: 0px; width: parent.width; height: self.preferred-height;
+                    spacing: 16px;
+                    for section in root.sections: InventoryTable {
+                        section: section; compact: root.compact-table;
+                        height: self.preferred-height;
+                        action(key) => { root.action(key); }
+                    }
+                }
+            }
+            log-view := Rectangle {
+                visible: root.tab == "logs";
+                x: 0px; y: tabs.y + tabs.height + 20px; width: parent.width;
+                height: 53px + clamp(root.log-lines * 17px + 20px, 150px, max(150px, min(580px, root.height * 0.59)));
+                border-radius: 11px; border-width: 1px; border-color: Palette.border;
+                Label { x: 16px; y: 0px; height: 52px; text: "Run logs"; font-weight: 620; }
+                if !detail.narrow: Label { x: 92px; y: 0px; height: 52px; text: "Live output"; color: Palette.muted; font-size: 13px; }
+                Control {
+                    x: parent.width - 206px; y: 9px; width: 82px; label: "Refresh"; quiet: true; label-size: 13px;
+                    glyph: Art.refresh; has-glyph: true; side-padding: 4px; enabled: root.log-available;
+                    clicked => { root.action("logs"); }
+                }
+                Control {
+                    x: parent.width - 119px; y: 9px; width: 103px; label: "Copy logs"; label-size: 13px;
+                    glyph: Art.copy; has-glyph: true; side-padding: 7px; enabled: root.log-ready;
+                    clicked => { root.action("copy"); }
+                }
+                Rectangle { x: 0px; y: 51px; width: parent.width; height: 1px; background: Palette.line; }
+                if root.log-ready: Terminal {
+                    x: 1px; y: 52px; width: parent.width - 2px; height: parent.height - 53px;
+                    text: root.log-text; border-width: 0px;
+                }
+                if !root.log-ready: Label {
+                    x: 16px; y: 65px; height: 29px; color: Palette.muted;
+                    text: root.log-available ? "Reading run output…" : "Run this project to see its output here.";
+                }
+            }
+            if root.menu-open: Rectangle {
+                x: detail.narrow ? 0px : parent.width - 180px; y: actions.y + actions.height + 4px;
+                width: 180px; height: root.project.active ? 146px : 180px;
+                border-radius: 7px; border-width: 1px; border-color: Palette.border; background: Palette.surface;
+                Control {
+                    x: 4px; y: 4px; width: parent.width - 8px; label: "Open folder";
+                    quiet: true; glyph: Art.folder; has-glyph: true;
+                    clicked => { root.menu-open = false; root.action("folder"); }
+                }
+                Control {
+                    x: 4px; y: 38px; width: parent.width - 8px; label: root.project.pinned ? "Unpin project" : "Pin project";
+                    quiet: true; glyph: Art.bookmark; has-glyph: true;
+                    clicked => { root.menu-open = false; root.action("pin"); }
+                }
+                Control {
+                    x: 4px; y: 72px; width: parent.width - 8px; label: "All projects";
+                    quiet: true; glyph: Art.overview; has-glyph: true;
+                    clicked => { root.menu-open = false; root.action("back"); }
+                }
+                Control {
+                    x: 4px; y: 106px; width: parent.width - 8px; label: "Project tools"; quiet: true;
+                    glyph: Art.settings; has-glyph: true;
+                    clicked => { root.menu-open = false; root.action("tools:home"); }
+                }
+                if !root.project.active: Control {
+                    x: 4px; y: 140px; width: parent.width - 8px; label: "Remove project";
+                    quiet: true; glyph: Art.trash; has-glyph: true; tint: #ff6378;
+                    clicked => { root.menu-open = false; root.action("project-remove"); }
+                }
+            }
+        }
+    }
+}

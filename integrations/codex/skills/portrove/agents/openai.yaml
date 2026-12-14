@@ -1,0 +1,4 @@
+interface:
+  display_name: "Portrove"
+  short_description: "Run Windows projects and clean up temporary test servers"
+  default_prompt: "Use $portrove to check this project and reuse or start its local server for testing."

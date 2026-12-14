@@ -1,0 +1,424 @@
+import { ScrollView } from "std-widgets.slint";
+import { Control, Label, Palette } from "controls.slint";
+import { Art } from "projects.slint";
+
+export struct AndroidDeviceRow {
+    model: string, serial: string, kind: string, status: string, project: string, inspectable: bool
+}
+
+export struct AndroidAvdRow {
+    name: string, ram: string, disk: string, projects: string, location: string, path: string, config-available: bool
+}
+
+export struct AndroidPackageRow { name: string, project: string }
+
+export struct AndroidRecommendation {
+    visible: bool, pending: bool, error: string, serial: string, free-space: string,
+    installed-apps: string, empty-text: string
+}
+
+export struct AndroidDeviceDetails {
+    visible: bool, pending: bool, packages-available: bool, error: string, serial: string,
+    free-space: string, packages: [AndroidPackageRow]
+}
+
+component Rule inherits Rectangle {
+    height: 1px;
+    background: Palette.line;
+}
+
+component Note inherits Label {
+    color: Palette.muted;
+    height: self.preferred-height;
+    wrap: word-wrap;
+    overflow: clip;
+}
+
+component Loading inherits VerticalLayout {
+    in property <string> message;
+    padding-top: 20px; padding-bottom: 20px; spacing: 5px;
+    Note { text: root.message; }
+    Rectangle {
+        width: 145px; height: 6px; border-radius: 3px; background: Palette.selected;
+        Rectangle {
+            x: 0px; width: 37px; height: 6px; border-radius: 3px; background: Palette.orange;
+        }
+    }
+}
+
+component SmallAction inherits Control {
+    height: 30px; label-size: 13px;
+}
+
+component AndroidCard inherits Rectangle {
+    in property <string> title;
+    in property <string> action-label;
+    in property <bool> quiet-action;
+    callback activated();
+
+    border-radius: 12px; border-width: 1px; border-color: Palette.line;
+    background: Palette.canvas;
+    Label {
+        x: 15px; y: 0px; height: 44px;
+        width: max(0px, parent.width - (root.action-label == "" ? 30px : 104px));
+        text: root.title; font-weight: 620;
+    }
+    if root.action-label != "": SmallAction {
+        x: parent.width - 83px; y: 7px; width: 68px;
+        label: root.action-label; quiet: root.quiet-action;
+        clicked => { root.activated(); }
+    }
+    Rule { x: 0px; y: 44px; width: parent.width; }
+    @children
+}
+
+component TableCell inherits Rectangle {
+    in property <string> title;
+    in property <bool> header;
+    in property <bool> mono;
+    in property <bool> wrap-value;
+    in property <length> tail-inset: 12px;
+
+    Label {
+        x: 12px; y: 0px; height: parent.height; width: max(0px, parent.width - self.x - root.tail-inset);
+        text: root.title;
+        font-size: root.header ? 13px : root.mono ? 14px : 15px;
+        font-weight: root.header ? 550 : 400;
+        font-family: root.mono ? "Geist Mono" : "Geist";
+        color: root.header ? Palette.muted : root.mono ? Palette.secondary : Palette.text;
+        wrap: root.wrap-value ? word-wrap : no-wrap;
+        overflow: root.wrap-value ? clip : elide;
+    }
+}
+
+component FactsRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
+    in property <bool> has-rule: true;
+    height: max(38px, 16px + max(label-text.preferred-height, value-text.preferred-height));
+    private property <length> label-width: min(126px, self.width * 0.43);
+
+    label-text := Note {
+        x: 0px; y: 8px; width: root.label-width;
+        font-size: 14px; text: root.label;
+    }
+    value-text := Note {
+        x: root.label-width + 8px; y: 8px; width: max(0px, parent.width - self.x);
+        text: root.value; font-family: root.mono ? "Geist Mono" : "Geist";
+        color: root.mono ? Palette.text : Palette.secondary; font-size: 14px;
+    }
+    if root.has-rule: Rule { y: parent.height - 1px; width: parent.width; }
+}
+
+component ConnectedTableRow inherits Rectangle {
+    in property <AndroidDeviceRow> entry;
+    in property <bool> header;
+    in property <bool> has-rule;
+    callback inspect(string);
+
+    TableCell {
+        x: 0px; width: parent.width * 0.186; title: root.header ? "Device" : root.entry.model;
+        header: root.header; wrap-value: !root.header;
+    }
+    TableCell {
+        x: parent.width * 0.186; width: parent.width * 0.196;
+        title: root.header ? "Serial" : root.entry.serial; header: root.header; mono: !root.header;
+    }
+    TableCell {
+        x: parent.width * 0.382; width: parent.width * 0.127;
+        title: root.header ? "Type" : root.entry.kind; header: root.header;
+    }
+    TableCell {
+        x: parent.width * 0.509; width: parent.width * 0.166;
+        title: root.header ? "ADB status" : root.entry.status; header: root.header;
+    }
+    TableCell {
+        x: parent.width * 0.675; width: parent.width * 0.188;
+        title: root.header ? "Managed project" : root.entry.project; header: root.header;
+        wrap-value: !root.header;
+    }
+    if !root.header: SmallAction {
+        x: parent.width * 0.863 + 12px; y: (parent.height - self.height) / 2;
+        width: 68px; label: "Inspect"; enabled: root.entry.inspectable;
+        clicked => { root.inspect(root.entry.serial); }
+    }
+    if root.has-rule: Rule { y: parent.height - 1px; width: parent.width; }
+}
+
+component AvdTableRow inherits Rectangle {
+    in property <AndroidAvdRow> entry;
+    in property <bool> header;
+    in property <bool> has-rule;
+    in property <bool> stacked-actions;
+    in property <bool> compact;
+    callback action(string, string);
+
+    TableCell {
+        x: 0px; width: parent.width * 0.23; title: root.header ? "AVD" : root.entry.name;
+        header: root.header; wrap-value: !root.header;
+    }
+    TableCell {
+        x: parent.width * 0.23; width: parent.width * 0.10;
+        title: root.header ? "RAM" : root.entry.ram; header: root.header;
+        tail-inset: parent.width < 730px ? 3px : 12px;
+    }
+    TableCell {
+        x: parent.width * 0.33; width: parent.width * 0.15;
+        title: root.header ? "Data partition" : root.entry.disk; header: root.header;
+    }
+    TableCell {
+        x: parent.width * 0.48; width: parent.width * 0.20;
+        title: root.header ? "Configured projects" : root.entry.projects; header: root.header;
+        wrap-value: !root.header;
+    }
+    if root.header: TableCell {
+        x: parent.width * 0.68; width: parent.width * 0.32; title: "Location"; header: true;
+    }
+    if !root.header: Rectangle {
+        x: parent.width * 0.68 + 12px; width: max(0px, parent.width * 0.32 - 24px); height: parent.height;
+        Label {
+            x: 0px; y: root.compact ? 5px : 9px; width: parent.width; height: 21px;
+            font-family: "Geist Mono"; font-size: 14px; color: Palette.secondary;
+            text: root.entry.location; accessible-label: root.entry.path;
+            Tooltip { text: @markdown("\{root.entry.path}"); }
+        }
+        SmallAction {
+            x: 0px; y: root.compact ? 31px : 36px; width: 94px;
+            label: "Open folder"; enabled: root.entry.path != "";
+            clicked => { root.action("open-folder", root.entry.path); }
+        }
+        if root.entry.config-available: SmallAction {
+            x: root.stacked-actions ? 0px : 99px;
+            y: (root.compact ? 31px : 36px) + (root.stacked-actions ? 31px : 0px);
+            width: 110px; label: "Open config.ini"; quiet: true;
+            enabled: root.entry.path != "";
+            clicked => { root.action("open-config", root.entry.path); }
+        }
+    }
+    if root.has-rule: Rule { y: parent.height - 1px; width: parent.width; }
+}
+
+component PackageTableRow inherits Rectangle {
+    in property <AndroidPackageRow> entry;
+    in property <bool> header;
+    in property <bool> has-rule;
+    TableCell {
+        x: 0px; width: parent.width * 0.54; title: root.header ? "Installed app package" : root.entry.name;
+        header: root.header; mono: !root.header;
+    }
+    TableCell {
+        x: parent.width * 0.54; width: parent.width * 0.46;
+        title: root.header ? "Matched project" : root.entry.project; header: root.header;
+    }
+    if root.has-rule: Rule { y: parent.height - 1px; width: parent.width; }
+}
+
+export component AndroidPage inherits Rectangle {
+    in property <bool> ready;
+    in property <string> error-text;
+    in property <string> notice;
+    in property <[AndroidDeviceRow]> devices;
+    in property <[AndroidAvdRow]> avds;
+    in property <AndroidRecommendation> recommendation;
+    in property <AndroidDeviceDetails> details;
+    in property <length> inset: self.width < 641px ? 12px : 32px;
+    in property <length> top-inset: self.width < 641px ? 20px : 32px;
+    in property <bool> compact-table;
+    callback action(string, string);
+
+    private property <length> connected-header: root.compact-table ? 32px : 38px;
+    private property <length> connected-row: root.compact-table ? 40px : 49px;
+    private property <length> packages-row: root.compact-table ? 30px : 41px;
+    private property <bool> narrow-head: content.width < 555px;
+    private property <bool> recommendation-ready:
+        !root.recommendation.pending && root.recommendation.error == "" && root.recommendation.serial != "";
+
+    page := ScrollView {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        horizontal-scrollbar-policy: always-off; vertical-scrollbar-policy: as-needed;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, content.y + content.height + 48px);
+
+        content := Rectangle {
+            x: root.inset + max(0px, (root.width - 1610px) / 2); y: root.top-inset;
+            width: max(0px, min(root.width - 10px, 1600px) - 2 * root.inset);
+            height: cards.y + cards.preferred-height;
+
+            Label {
+                x: 0px; y: 0px; width: parent.width; height: 35px;
+                text: "Android"; font-weight: 600; font-size: root.inset == 12px ? 25px : 30px;
+                letter-spacing: -0.035 * self.font-size;
+            }
+            Label {
+                x: 0px; y: 41px; width: parent.width; height: 22px;
+                text: "Local emulators and devices visible to ADB"; color: Palette.muted;
+            }
+            Rectangle {
+                x: root.narrow-head ? 0px : parent.width - self.width; y: root.narrow-head ? 76px : 15px;
+                width: 278px; height: 34px;
+                Control {
+                    x: 0px; y: 0px; width: 96px; label: "Refresh"; quiet: true;
+                    glyph: Art.refresh; has-glyph: true;
+                    clicked => { root.action("refresh", ""); }
+                }
+                Control {
+                    x: 102px; y: 0px; width: 176px; label: "Recommend emulator";
+                    enabled: root.ready && !root.recommendation.pending;
+                    clicked => { root.action("recommend", ""); }
+                }
+            }
+
+            cards := VerticalLayout {
+                x: 0px; y: root.narrow-head ? 134px : 88px; width: parent.width;
+                height: self.preferred-height; spacing: 20px;
+
+                if !root.ready && root.error-text == "": Loading { message: "Discovering Android devices…"; }
+                if !root.ready && root.error-text != "": Note { text: root.error-text; color: #ff6378; }
+                if root.ready && root.notice != "": Note { text: root.notice; }
+
+                if root.ready && root.recommendation.visible: AndroidCard {
+                    title: "Emulator recommendation";
+                    action-label: root.recommendation-ready ? "Inspect" : "";
+                    activated => { root.action("inspect", root.recommendation.serial); }
+                    height: recommendation-body.y + recommendation-body.preferred-height + 13px;
+                    recommendation-body := VerticalLayout {
+                        x: 15px; y: 49px; width: parent.width - 30px; height: self.preferred-height;
+                        if root.recommendation.pending: Loading { message: "Checking free space on running emulators…"; }
+                        if !root.recommendation.pending && root.recommendation.error != "":
+                            Note { text: root.recommendation.error; color: #ff6378; }
+                        if !root.recommendation.pending && root.recommendation.error == "" && root.recommendation.serial == "":
+                            Note { text: root.recommendation.empty-text; }
+                        if root.recommendation-ready: FactsRow { label: "Serial"; value: root.recommendation.serial; mono: true; }
+                        if root.recommendation-ready: FactsRow { label: "Free space"; value: root.recommendation.free-space; }
+                        if root.recommendation-ready: FactsRow {
+                            label: "Installed apps"; value: root.recommendation.installed-apps; has-rule: false;
+                        }
+                    }
+                }
+
+                if root.ready: connected-card := AndroidCard {
+                    title: "Connected devices";
+                    property <length> table-width: max(640px, self.width - 30px);
+                    property <length> table-height: root.connected-header + root.devices.length * root.connected-row;
+                    property <length> table-scrollbar: self.width - 30px < self.table-width ? 14px : 0px;
+                    height: root.devices.length == 0 ? empty-devices.y + empty-devices.height + 15px :
+                        49px + self.table-height + self.table-scrollbar + 13.5px;
+                    empty-devices := Note {
+                        visible: root.devices.length == 0;
+                        x: 15px; y: 57px; width: parent.width - 30px;
+                        text: "No online devices or emulators are visible to ADB.";
+                    }
+                    if root.devices.length > 0: ScrollView {
+                        x: 15px; y: 49px; width: parent.width - 30px;
+                        height: connected-card.table-height + connected-card.table-scrollbar;
+                        content-width: connected-card.table-width; content-height: connected-card.table-height;
+                        horizontal-scrollbar-policy: as-needed; vertical-scrollbar-policy: always-off;
+                        mouse-drag-pan-enabled: false;
+                        ConnectedTableRow { x: 0px; y: 0px; width: parent.content-width; height: root.connected-header; header: true; has-rule: true; }
+                        for device[index] in root.devices: ConnectedTableRow {
+                            x: 0px; y: root.connected-header + index * root.connected-row; width: parent.content-width;
+                            height: root.connected-row; entry: device; has-rule: index + 1 < root.devices.length;
+                            inspect(serial) => { root.action("inspect", serial); }
+                        }
+                    }
+                }
+
+                if root.ready && root.details.visible: AndroidCard {
+                    title: "Device details"; action-label: "Close"; quiet-action: true;
+                    activated => { root.action("close-details", ""); }
+                    height: device-details.y + device-details.preferred-height + 12px;
+                    device-details := VerticalLayout {
+                        x: 15px; y: 49px; width: parent.width - 30px; height: self.preferred-height;
+                        if root.details.pending: Loading { message: "Reading device storage and packages…"; }
+                        if !root.details.pending && root.details.error != "": Note { text: root.details.error; color: #ff6378; }
+                        if !root.details.pending && root.details.error == "": VerticalLayout {
+                            spacing: 20px;
+                            VerticalLayout {
+                                FactsRow { label: "Serial"; value: root.details.serial; mono: true; }
+                                FactsRow { label: "Free space on\n/data"; value: root.details.free-space; has-rule: false; }
+                            }
+                            if !root.details.packages-available: Note { text: "Package inventory is unavailable."; }
+                            if root.details.packages-available && root.details.packages.length == 0:
+                                Note { text: "No third-party apps found."; }
+                            if root.details.packages.length > 0: ScrollView {
+                                property <length> table-width: max(490px, self.width);
+                                property <length> table-height: root.connected-header + root.details.packages.length * root.packages-row;
+                                content-width: self.table-width;
+                                content-height: self.table-height;
+                                height: self.table-height + (self.width < self.table-width ? 14px : 0px);
+                                horizontal-scrollbar-policy: as-needed; vertical-scrollbar-policy: always-off;
+                                mouse-drag-pan-enabled: false;
+                                PackageTableRow {
+                                    x: 0px; y: 0px; width: parent.content-width; height: root.connected-header;
+                                    header: true; has-rule: true;
+                                }
+                                for entry[index] in root.details.packages: PackageTableRow {
+                                    x: 0px; y: root.connected-header + index * root.packages-row;
+                                    width: parent.content-width; height: root.packages-row; entry: entry;
+                                    has-rule: index + 1 < root.details.packages.length;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.ready: avd-card := AndroidCard {
+                    title: "Virtual devices"; action-label: "Manage";
+                    activated => { root.action("manage",""); }
+                    property <bool> narrow: self.width < 710px;
+                    property <length> table-width: self.width - 30px;
+                    property <bool> stacked-actions: self.table-width * 0.32 - 24px < 209px;
+                    property <length> row-height: self.narrow ? 119px : (root.compact-table ? 67px : 76px) + (self.stacked-actions ? 31px : 0px);
+                    property <length> table-height: (self.narrow ? 0px : root.connected-header) + root.avds.length * self.row-height;
+                    property <length> table-scrollbar: self.width - 30px < self.table-width ? 14px : 0px;
+                    height: root.avds.length == 0 ? empty-avds.y + empty-avds.height + 15px :
+                        49px + self.table-height + self.table-scrollbar + 13.5px;
+                    empty-avds := Note {
+                        visible: root.avds.length == 0;
+                        x: 15px; y: 57px; width: parent.width - 30px; text: "No AVD configurations found.";
+                    }
+                    if avd-card.narrow: Rectangle {
+                        x: 15px; y: 49px; width: avd-card.table-width; height: avd-card.table-height;
+                        for device[i] in root.avds: Rectangle {
+                            x: 0px; y: i * avd-card.row-height; width: parent.width; height: avd-card.row-height;
+                            if i > 0: Rule { y: 0px; width: parent.width; }
+                            Label { x: 0px; y: 6px; width: parent.width; height: 23px; text: device.name; font-weight: 550; }
+                            Label {
+                                x: 0px; y: 30px; width: parent.width; height: 21px; font-size: 13px; color: Palette.secondary;
+                                text: device.ram + " RAM   ·   " + device.disk + " data   ·   Projects: " + device.projects;
+                            }
+                            Label {
+                                x: 0px; y: 53px; width: parent.width; height: 20px; font-family: "Geist Mono"; font-size: 12px;
+                                color: Palette.muted; text: device.location; accessible-label: device.path;
+                                Tooltip { text: @markdown("\{device.path}"); }
+                            }
+                            SmallAction {
+                                x: 0px; y: 78px; width: 94px; label: "Open folder"; enabled: device.path != "";
+                                clicked => { root.action("open-folder", device.path); }
+                            }
+                            if device.config-available: SmallAction {
+                                x: 100px; y: 78px; width: 110px; label: "Open config.ini"; quiet: true;
+                                clicked => { root.action("open-config", device.path); }
+                            }
+                        }
+                    }
+                    if !avd-card.narrow && root.avds.length > 0: ScrollView {
+                        x: 15px; y: 49px; width: parent.width - 30px;
+                        height: avd-card.table-height + avd-card.table-scrollbar;
+                        content-width: avd-card.table-width; content-height: avd-card.table-height;
+                        horizontal-scrollbar-policy: as-needed; vertical-scrollbar-policy: always-off;
+                        mouse-drag-pan-enabled: false;
+                        AvdTableRow { x: 0px; y: 0px; width: parent.content-width; height: root.connected-header; header: true; has-rule: true; }
+                        for device[index] in root.avds: AvdTableRow {
+                            x: 0px; y: root.connected-header + index * avd-card.row-height; width: parent.content-width;
+                            height: avd-card.row-height; entry: device; has-rule: index + 1 < root.avds.length;
+                            stacked-actions: avd-card.stacked-actions; compact: root.compact-table;
+                            action(key, path) => { root.action(key, path); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

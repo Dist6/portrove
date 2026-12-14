@@ -1,0 +1,19 @@
+export component PortroveTray inherits SystemTrayIcon {
+    icon: @image-url("../../../icons/portrove/portrove-white-16.png");
+    tooltip: "Portrove";
+
+    callback open();
+    callback quit();
+    clicked => { root.open(); }
+
+    Menu {
+        MenuItem {
+            title: "Open Portrove";
+            activated => { root.open(); }
+        }
+        MenuItem {
+            title: "Quit Portrove";
+            activated => { root.quit(); }
+        }
+    }
+}

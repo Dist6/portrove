@@ -1,0 +1,35 @@
+import { ScrollView } from "std-widgets.slint";
+import { Palette } from "controls.slint";
+
+export component Terminal inherits Rectangle {
+    in property <styled-text> text;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: Palette.line;
+    background: Palette.canvas;
+
+    content := ScrollView {
+        x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px;
+        content-width: max(self.visible-width, output.preferred-width + 6px);
+        content-height: max(self.visible-height, output.preferred-height + 8px);
+        horizontal-scrollbar-policy: as-needed;
+        vertical-scrollbar-policy: always-on;
+        property <length> previous-height;
+        changed content-height => {
+            if (self.previous-height + self.content-y <= self.visible-height + 20px) {
+                self.content-y = min(0px, self.visible-height - self.content-height);
+            }
+            self.previous-height = self.content-height;
+        }
+        output := StyledText {
+            x: 0px; y: 0px; width: content.content-width; height: self.preferred-height;
+            selectable: true;
+            default-font-size: 13px;
+            default-font-family: "Geist Mono";
+            default-color: Palette.text;
+            selection-background-color: #84541f;
+            selection-foreground-color: Palette.text;
+            text: root.text;
+        }
+    }
+}
