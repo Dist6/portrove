@@ -4,8 +4,6 @@ Portrove reúne tus proyectos locales de Windows en un panel compacto. Elige una
 
 En el panel puedes buscar por nombre, alias o puerto y filtrar por **Running**, **Pinned** o **All**. Pulsa una fila para ver sus detalles. La carpeta abre el Explorador de Windows, el triángulo inicia el proyecto y el cuadrado rojo lo detiene. La flecha diagonal abre la aplicación en el navegador cuando está disponible. Pasa el cursor sobre cada icono para ver su función. **Workspace** amplía la misma ventana con puertos, procesos, Android e historial. En esa vista puedes cambiar de lista a cuadrícula desde **…**.
 
-Por compatibilidad conservamos el nombre del ejecutable `portrove.exe`, el perfil de Windows y los identificadores MCP de Portrove.
-
 ## Tu primer proyecto
 
 El repositorio público incluye solo el código fuente. Para compilar en Windows x64, instala Rust y las herramientas de C++ de Visual Studio. En la raíz del repositorio ejecuta lo siguiente.
@@ -46,6 +44,17 @@ En la carpeta extraída, ejecuta en PowerShell el siguiente comando si tienes la
 Si instalaste Portrove, usa como ruta del ejecutable **%LOCALAPPDATA%\Programs\Portrove\portrove.exe**, expandiendo la variable de entorno. Reinicia Codex y solicita **portrove_status**. El plugin incluye la skill y la configuración MCP. Para configurar solo MCP, usa **AI assistants**. Claude Code y Antigravity son experimentales.
 
 Las pruebas temporales suelen terminar al cerrarse la conexión MCP o a los 30 minutos. Cancelar un mensaje puede dejar la conexión abierta. Usa **Keep running** para conservar una ejecución.
+
+## Claude Code
+
+Después de compilar, ejecuta estos comandos en la raíz del repositorio. La configuración se limita al proyecto actual. Para usarlo en otro proyecto, ejecuta los comandos allí con la ruta absoluta del ejecutable.
+
+```powershell
+claude mcp add --scope local --transport stdio portrove -- (Resolve-Path .\target\release\portrove.exe).Path mcp
+claude mcp get portrove
+```
+
+Se comprobó la conexión local con Claude Code 2.1.79. Falta validar el flujo completo con el modelo. Para quitar la integración, usa `claude mcp remove --scope local portrove`.
 
 ## Actualizar o desinstalar
 

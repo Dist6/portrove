@@ -49,6 +49,17 @@ Keep the chosen binary at a stable path. If using the installed app, pass `"$env
 
 New agent runs normally expire after 30 minutes or when their MCP connection closes. Cancelling a chat turn may leave the connection open. Keep running makes an individual run persistent. Agents may only stop runs from their own connection. Never infer ownership from a port number.
 
+## Claude Code
+
+From the repository root after building, register Portrove for this project only. To use it in another project, run the commands there with the absolute path of the executable.
+
+```powershell
+claude mcp add --scope local --transport stdio portrove -- (Resolve-Path .\target\release\portrove.exe).Path mcp
+claude mcp get portrove
+```
+
+The local connection check passed with Claude Code 2.1.79. Agent-driven workflows have not been verified. Remove the registration with `claude mcp remove --scope local portrove`.
+
 ## Build and verify
 
 Use Windows x64, Visual Studio C++ build tools, Rust, Git, Node and PowerShell 7. Run from the repository root.
