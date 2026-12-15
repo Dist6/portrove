@@ -6,8 +6,8 @@
 
   <p><a href="../README.md">English</a> · <strong>Español</strong></p>
 
-  <p><strong>Gestiona tus proyectos de localhost en un solo panel de Windows.</strong><br>
-  Abre tus aplicaciones por nombre, identifica qué puertos usan y detén los servidores temporales que inician tus asistentes de IA.</p>
+  <p><strong>Tus proyectos locales, ordenados y bajo control.</strong><br>
+  Portrove reúne tus proyectos, puertos y procesos en segundo plano en una aplicación ligera para Windows.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Compilación de Windows" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -24,18 +24,24 @@
   </p>
 
   <picture>
-    <source media="(max-width: 650px)" srcset="mobile.es.svg">
-    <img src="workflow.es.svg" width="100%" alt="Alpine Shop inicia una tienda en el puerto 5173 y una API en el 3000. Un servidor de prueba independiente libera el puerto 4173 a los 30 minutos.">
+    <source media="(max-width: 650px)" srcset="mobile.svg">
+    <img src="workflow.svg" width="100%" alt="Los puertos 5173 y 3000 corresponden a Atlas. Orbit usa un emulador Android. Puedes detener la prueba de Codex en el puerto 4173 y dejar los otros proyectos activos.">
   </picture>
 </div>
 
-## Cómo funciona
+## ¿Qué sigue funcionando en mi equipo?
 
-1. **Elige una carpeta.** Revisa el comando sugerido y reserva un puerto. Agregar un proyecto no ejecuta sus scripts.
-2. **Inicia los servicios.** Vincula la API con el frontend, elige el orden de inicio y abre la aplicación por nombre. Revisa la CPU, la memoria y los registros en el mismo panel.
-3. **Termina una prueba.** Las ejecuciones temporales del asistente suelen detenerse a los 30 minutos o al cerrarse la conexión MCP. Usa **Keep running** para conservar una. Los servidores iniciados fuera de Portrove son de solo lectura.
+En el Administrador de tareas puedes ver tres procesos llamados `node.exe`. Solo uno corresponde a la prueba que acabas de terminar. Portrove te ayuda a distinguirlos.
 
-¿Trabajas con Android? Consulta los emuladores disponibles, revisa su espacio libre y elige uno para pruebas.
+| Pregunta | Qué puedes hacer |
+| --- | --- |
+| ¿A qué proyecto pertenece este puerto? | Busca por nombre, alias o puerto. Reserva una dirección estable por proyecto y ábrela en el navegador. |
+| ¿Qué está consumiendo CPU y memoria? | Consulta procesos, consumo y registros. Revisa las ejecuciones antiguas y los servidores iniciados fuera de Portrove. |
+| ¿Qué dejó activo mi asistente de IA? | Elige **Keep running** para conservar una prueba o **Stop** para detenerla. Las pruebas temporales suelen finalizar a los 30 minutos o al cerrarse la conexión MCP. |
+| ¿Qué servicios van juntos? | Vincula el frontend, la API y otros servicios. Define su orden de inicio y controla cada uno por separado. |
+| ¿Qué emulador Android me conviene usar? | Revisa dispositivos, aplicaciones instaladas y espacio libre. Marca un emulador para pruebas y excluye el principal de las recomendaciones para agentes. |
+
+La ilustración usa proyectos y cifras de ejemplo. Puedes detener las ejecuciones que administra Portrove. Los procesos externos son de solo lectura.
 
 <details>
 <summary>Ver el panel con seis proyectos de ejemplo</summary>

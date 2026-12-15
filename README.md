@@ -6,8 +6,8 @@
 
   <p><strong>English</strong> · <a href="docs/README.es.md">Español</a></p>
 
-  <p><strong>Manage localhost projects from one Windows panel.</strong><br>
-  Open apps by name, see which ports they use and clean up temporary servers started by AI assistants.</p>
+  <p><strong>Your local projects, organized and under control.</strong><br>
+  Portrove brings your projects, ports and background processes together in one lightweight Windows app.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Windows build" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -25,17 +25,23 @@
 
   <picture>
     <source media="(max-width: 650px)" srcset="docs/mobile.svg">
-    <img src="docs/workflow.svg" width="100%" alt="Alpine Shop starts a storefront on port 5173 and a catalog API on port 3000. The separate test server releases port 4173 after 30 minutes.">
+    <img src="docs/workflow.svg" width="100%" alt="Atlas uses ports 5173 and 3000. Orbit Mobile runs on a Pixel 8 emulator. The red square stops only the temporary Codex preview on port 4173.">
   </picture>
 </div>
 
-## How it works
+## What’s running on my machine?
 
-1. **Add a folder.** Review the suggested command and reserve a port. Importing a project does not run its scripts.
-2. **Start your stack.** Link your API to your frontend, choose the startup order and open the app by name. Check CPU, memory and logs from the same panel.
-3. **Finish a test.** Temporary assistant runs normally stop after 30 minutes or when their MCP connection closes. Choose **Keep running** to keep one. Servers started outside Portrove are read-only.
+Three processes in Task Manager can all say `node.exe`. Only one of them is the preview you finished testing. Portrove helps you tell them apart.
 
-Working on Android? See which emulators are available, check free space and mark a device for testing.
+| Question | Where to look |
+| --- | --- |
+| Which project owns this port? | Search by name, alias or port. Reserve a stable address for each project and open it in your browser. |
+| What’s using my CPU and memory? | Inspect running processes, resource usage and logs. Review older runs and servers started outside Portrove. |
+| What did my AI assistant leave running? | Review temporary runs and choose **Keep running** or **Stop**. A temporary run normally expires after 30 minutes or when its MCP connection closes. |
+| Which services belong together? | Link a frontend, API and other services, choose their startup order and control each one separately. |
+| Which Android emulator should I use? | Inspect devices, installed packages and free space. Mark a test emulator and keep your primary device out of agent recommendations. |
+
+The illustration uses example projects and resource values. Portrove can stop the runs it manages. External processes are read-only.
 
 <details>
 <summary>See the desktop panel with six example projects</summary>
