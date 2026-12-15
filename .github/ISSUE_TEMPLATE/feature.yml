@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a simpler way to work with local projects.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: English or Spanish is welcome. One workflow per request helps us evaluate it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What slows you down today?
+      description: Walk us through a real task. You do not need to know how to implement it.
+      placeholder: I switch between two worktrees and often open the wrong service.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: Describe how you would know the improvement works.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Workarounds or constraints
+      description: Mention anything Portrove should leave untouched. Use fictional project names.

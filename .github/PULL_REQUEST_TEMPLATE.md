@@ -1,9 +1,14 @@
-## User task and change
+## What changes for the user?
 
-## Checks performed
-- [ ] Tested relevant Windows workflows
-- [ ] Confirmed which processes remain after exit
-- [ ] Checked memory impact and narrow layouts where relevant
-- [ ] Excluded credentials and local data
+<!-- Describe the problem and result. Link a related issue if there is one. -->
 
-## Limitations and migration notes
+## How to verify
+
+<!-- Give short steps and the expected result. List checks run and anything untested. -->
+
+## Impact
+
+<!-- Note changes to saved data, ports, permissions, memory or cleanup. For UI changes, include redacted screenshots at compact and expanded sizes. Delete this section if not applicable. -->
+
+- [ ] I reviewed the diff for private data, unrelated changes and build outputs.
+- [ ] I described the checks I ran and any gaps in coverage.

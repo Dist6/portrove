@@ -1,0 +1,54 @@
+name: Bug report
+description: Tell us what went wrong and how to reproduce it.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Spanish is welcome. Use sample names and paths.
+        For unexpected access, data disclosure or command execution, [report privately](https://github.com/Dist6/portrove/security/advisories/new).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Adding or running a project
+        - Ports and local addresses
+        - Processes and cleanup
+        - Android
+        - AI assistants and MCP
+        - Desktop interface
+        - Building or installing
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What were you trying to do?
+      description: Describe what you expected and what actually happened.
+      placeholder: I stopped a test run. Its port was still in use after the panel showed it as stopped.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Use a disposable project. Mention which processes were already running.
+      placeholder: |
+        1. Open …
+        2. Select …
+        3. Observe …
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows version and Portrove build
+      description: Include a short commit ID if known. Add display scaling or assistant version if relevant.
+      placeholder: Windows 11, 125% scaling, built from main
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Additional details
+      description: Redact usernames, project paths, tokens and device IDs. Never upload a profile, raw logs or environment files.
