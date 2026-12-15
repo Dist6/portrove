@@ -1,43 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 466" width="400" height="466" role="img" aria-labelledby="title desc">
-  <title id="title">Your local projects at a glance</title>
-  <desc id="desc">Follow each port to a project, see resource usage and choose whether to stop the Codex preview.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 565" width="420" height="565" role="img" aria-labelledby="title desc">
+  <title id="title">Local activity in Portrove</title>
+  <desc id="desc">Atlas has two local services, Orbit Mobile uses an Android emulator and a temporary Codex preview on port 4173 has 12 minutes left. The square stops just that preview.</desc>
   <defs>
-    <linearGradient id="bg" x2=".6" y2="1"><stop stop-color="#1c2229"/><stop offset="1" stop-color="#0e1115"/></linearGradient>
-    <style>
-      text { font: 16px 'Segoe UI',Arial,sans-serif; fill:#eff4f9 }
-      .name { font-size:19px; font-weight:600 }
-      .label { font-size:13px; fill:#b2c0d1; letter-spacing:1.3px; font-weight:600 }
-      .dim { fill:#bbc6d3 }
-      .port { font:17px Consolas,'Liberation Mono',monospace; text-anchor:middle }
-    </style>
+    <linearGradient id="night" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#191a1b"/><stop offset=".65" stop-color="#111213"/><stop offset="1" stop-color="#0e0f10"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#a4b3be" stop-opacity=".13"/><stop offset="1" stop-color="#8b98a5" stop-opacity="0"/></radialGradient>
+    <linearGradient id="aluminium" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#f6f7f5"/><stop offset=".55" stop-color="#c8ccce"/><stop offset="1" stop-color="#82898e"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#9ea5a9"/><stop offset=".07" stop-color="#707477"/><stop offset=".45" stop-color="#53585c"/><stop offset=".5" stop-color="#8e9498"/><stop offset=".54" stop-color="#52565b"/><stop offset=".95" stop-color="#353a3e"/><stop offset="1" stop-color="#71777b"/></linearGradient>
+    <linearGradient id="rim"><stop stop-color="#585e61"/><stop offset=".09" stop-color="#2b2e30"/><stop offset=".45" stop-color="#191b1d"/><stop offset=".5" stop-color="#53575b"/><stop offset=".55" stop-color="#232628"/><stop offset=".95" stop-color="#101113"/><stop offset="1" stop-color="#393d3f"/></linearGradient>
+    <linearGradient id="carbon" x2=".26" y2="1"><stop stop-color="#141617"/><stop offset=".76" stop-color="#222527"/><stop offset="1" stop-color="#45494c"/></linearGradient>
+    <linearGradient id="shine" x2="1" y2=".25"><stop stop-color="#111416"/><stop offset=".58" stop-color="#36393c"/><stop offset="1" stop-color="#101314"/></linearGradient>
+    <pattern id="brushed" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(26.565)"><path d="M0 .5h3" stroke="#fff" stroke-opacity=".12" stroke-width=".7"/></pattern>
+    <pattern id="grille" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="4.3" r="2.2" fill="#55595b"/><circle cx="3.5" cy="3.5" r="2.2" fill="#0b0c0d"/></pattern>
+    <pattern id="vents" width="8" height="20" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="4" height="17" rx="2" fill="#090a0b"/><path d="M5 2v14q0 2-2 2" stroke="#73787b" stroke-width=".65" fill="none"/></pattern>
+    <filter id="soft" x="-60%" y="-160%" width="220%" height="420%"><feGaussianBlur stdDeviation="11"/></filter>
+    <filter id="led" x="-120%" y="-300%" width="340%" height="700%"><feGaussianBlur stdDeviation="3"/></filter>
+    <path id="plate" d="M-192-11-22-96Q0-107 22-96L192-11Q214 0 192 11L22 96Q0 107-22 96L-192 11Q-214 0-192-11Z"/>
+    <path id="wall" d="M-203 0H203V29Q203 35 192 40L22 125Q0 136-22 125L-192 40Q-203 35-203 29Z"/>
+    <g id="unit">
+      <use href="#wall" y="4" fill="#090a0b" stroke="#353839"/>
+      <use href="#wall" fill="url(#rim)" stroke="#55585c" stroke-width=".8"/>
+      <use href="#plate" fill="url(#carbon)" stroke="#767b7e" stroke-width="1.2"/>
+      <use href="#plate" transform="scale(.957)" fill="none" stroke="#111315"/>
+      <g transform="matrix(.9 .45 -.9 .45 0 0)">
+        <rect x="-105" y="-105" width="210" height="210" rx="17" fill="url(#grille)"/>
+        <rect x="-95" y="-95" width="190" height="190" rx="15" fill="#020303" opacity=".83" filter="url(#soft)"/>
+      </g>
+      <g transform="matrix(1 .5 0 1 -174 27)"><rect width="128" height="20" y="0" fill="url(#vents)"/></g>
+      <g transform="matrix(1 -.5 0 1 40 96)" fill="#070808" stroke="#5e6569" stroke-width=".9">
+        <rect width="33" height="10" rx="5"/><rect x="44" width="33" height="10" rx="5"/>
+        <path d="M6 5h21m23 0h21" stroke="#848a90" stroke-width="2"/>
+      </g>
+    </g>
+    <g id="hardware">
+      <g fill="none" stroke="#a2a9b2" stroke-opacity=".22" stroke-width=".9">
+        <path d="M-265 16 45 171M-265 145 45 300M-265 274 45 429M-46 171 244 26M-46 300 244 155M-46 429 244 284"/>
+        <path d="M-203-70v408M203-70v408M0 100v311" stroke-dasharray="3 6"/>
+      </g>
+      <use href="#plate" y="311" fill="#000" filter="url(#soft)" opacity=".85"/>
+      <use href="#unit" y="258"/>
+      <use href="#unit" y="129"/>
+      <use href="#wall" y="5" fill="#0c0c0f"/>
+      <use href="#wall" fill="url(#edge)" stroke="#999fa2" stroke-width=".8"/>
+      <use href="#plate" fill="url(#aluminium)" stroke="#eaecea" stroke-width="1.6"/>
+      <use href="#plate" fill="url(#brushed)"/>
+      <g transform="matrix(1.08 .54 -1.08 .54 0 -54) rotate(-27 50 50)" fill="url(#shine)"><path d="M40.869 7.746C43.908 13.984 38.493 24.855 30.655 34.886C22.818 44.918 13.58 52.803 6.792 51.362C3.752 45.124 9.167 34.253 17.005 24.221C24.843 14.19 34.08 6.305 40.869 7.746ZM68.728 8.049C70.622 15.753 60.729 32.355 48.102 48.517C35.475 64.679 21.76 78.294 13.826 78.32C11.931 70.616 21.824 54.015 34.452 37.852C47.079 21.69 60.794 8.075 68.728 8.049ZM86.174 21.68C88.069 29.384 78.176 45.985 65.548 62.148C52.921 78.31 39.206 91.925 31.272 91.951C29.378 84.247 39.271 67.645 51.898 51.483C64.525 35.321 78.24 21.706 86.174 21.68ZM93.208 48.638C96.248 54.876 90.833 65.747 82.995 75.779C75.157 85.81 65.92 93.695 59.131 92.254C56.092 86.016 61.507 75.145 69.345 65.114C77.182 55.082 86.42 47.197 93.208 48.638Z"/></g>
+      <g transform="matrix(1 .5 0 1 -174 27)"><rect width="128" height="20" fill="url(#vents)"/></g>
+      <g transform="matrix(1 -.5 0 1 40 96)" stroke="#969c9e" fill="#18191a">
+        <rect width="39" height="10" rx="5"/><path d="M7 5h25" stroke="#878c8d" stroke-width="2"/>
+        <circle cx="58" cy="5" r="5"/>
+      </g>
+      <g transform="matrix(1 -.5 0 1 147 47)" fill="#75e8b5">
+        <rect width="28" height="5" rx="2.5" filter="url(#led)"/><rect width="28" height="4" rx="2"/>
+      </g>
+      <g transform="matrix(1 -.5 0 1 147 176)" fill="#75e8b5">
+        <rect width="28" height="5" rx="2.5" filter="url(#led)"/><rect width="28" height="4" rx="2"/>
+      </g>
+      <g transform="matrix(1 -.5 0 1 147 305)" fill="#f4b471">
+        <rect width="28" height="5" rx="2.5" filter="url(#led)"/><rect width="28" height="4" rx="2"/>
+      </g>
+    </g>
   </defs>
-  <rect width="400" height="466" rx="16" fill="url(#bg)"/>
-  <g transform="translate(19 24) scale(.29)" fill="white"><path d="M40.869 7.746C43.908 13.984 38.493 24.855 30.655 34.886C22.818 44.918 13.58 52.803 6.792 51.362C3.752 45.124 9.167 34.253 17.005 24.221C24.843 14.19 34.08 6.305 40.869 7.746ZM68.728 8.049C70.622 15.753 60.729 32.355 48.102 48.517C35.475 64.679 21.76 78.294 13.826 78.32C11.931 70.616 21.824 54.015 34.452 37.852C47.079 21.69 60.794 8.075 68.728 8.049ZM86.174 21.68C88.069 29.384 78.176 45.985 65.548 62.148C52.921 78.31 39.206 91.925 31.272 91.951C29.378 84.247 39.271 67.645 51.898 51.483C64.525 35.321 78.24 21.706 86.174 21.68ZM93.208 48.638C96.248 54.876 90.833 65.747 82.995 75.779C75.157 85.81 65.92 93.695 59.131 92.254C56.092 86.016 61.507 75.145 69.345 65.114C77.182 55.082 86.42 47.197 93.208 48.638Z"/></g>
-  <text x="60" y="45" class="name">Your local projects at a glance</text>
-  <text x="19" y="90" class="label">PORTS</text>
-  <text x="143" y="90" class="label">PROJECTS IN PORTROVE</text>
-  <path d="M19 106H381M143 213h238M143 320h238" stroke="#3b4652"/>
-  <g fill="none" stroke-width="2" stroke-linecap="round">
-    <path d="M80 137C104 137 98 159 123 159M80 182C104 182 98 159 123 159" stroke="#68e1b3"/>
-    <path d="M80 266H123" stroke="#8bbdff"/>
-    <path d="M80 382H123" stroke="#ffc779"/>
+  <style>
+    text { font-family:'Segoe UI',Arial,sans-serif; fill:#f4f4f3 }
+    .name { font-weight:600; font-size:27px; letter-spacing:-.55px }
+    .number { font:20px Consolas,'Liberation Mono',monospace; fill:#c3c6c8 }
+    .meta { font-size:20px; fill:#afb3b7 }
+    .live { font-size:19px; fill:#88e1b7 }
+    .timer { font-size:19px; fill:#f3bd82 }
+    .action { fill:none; stroke:#d6d8db; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+  </style>
+  <rect width="420" height="565" rx="18" fill="url(#night)"/>
+  <ellipse cx="210" cy="125" rx="212" ry="185" fill="url(#light)"/>
+  <use href="#hardware" transform="translate(210 69) scale(.51)"/>
+
+  <g transform="translate(23 294) scale(.72)">
+    <path d="M0 115H522M0 244H522" stroke="#363738" stroke-width="1"/>
+    <text x="0" y="33" class="name">Atlas</text>
+    <path class="action" d="M81 29 95 15m-13 0h13v13"/>
+    <text x="0" y="72" class="number">Web :5173  ·  API :3000</text>
+    <circle cx="437" cy="26" r="4.5" fill="#73dfad"/>
+    <text x="522" y="32" text-anchor="end" class="live">Running</text>
+    <text x="522" y="72" class="meta" text-anchor="end">186 MB  ·  2% CPU</text>
+    <text x="0" y="162" class="name">Orbit Mobile</text>
+    <text x="0" y="201" class="meta">Pixel 8  ·  Android 15</text>
+    <circle cx="437" cy="155" r="4.5" fill="#73dfad"/>
+    <text x="522" y="161" class="live" text-anchor="end">Running</text>
+    <text x="522" y="201" class="meta" text-anchor="end">8 GB free</text>
+    <text x="0" y="291" class="name">Docs preview</text>
+    <text x="0" y="330" class="number">:4173</text>
+    <text x="79" y="330" class="meta">Started by Codex</text>
+    <circle cx="437" cy="284" r="4.5" fill="#f3bd82"/>
+    <text x="522" y="290" text-anchor="end" class="timer">12m left</text>
+    <g>
+      <title>Keep running</title>
+      <text x="475" y="330" text-anchor="end" style="font-size:19px;fill:#ececea">Keep running</text>
+    </g>
+    <g><title>Stop preview</title><rect x="504" y="314" width="17" height="17" rx="3" fill="#ff686e"/></g>
   </g>
-  <circle cx="123" cy="159" r="4" fill="#68e1b3"/><circle cx="123" cy="266" r="4" fill="#8bbdff"/><circle cx="123" cy="382" r="4" fill="#ffc779"/>
-  <text x="43" y="143" class="port" style="fill:#74e6bc">:5173</text>
-  <text x="43" y="188" class="port" style="fill:#74e6bc">:3000</text>
-  <text x="43" y="272" class="port" style="fill:#94c4ff">:5554</text>
-  <text x="43" y="388" class="port" style="fill:#ffcb82">:4173</text>
-  <text x="143" y="139" class="name">Atlas</text>
-  <text x="380" y="138" text-anchor="end" style="fill:#74e6bc">● Running</text>
-  <text x="143" y="166" class="dim">Web + API</text>
-  <text x="143" y="191">186 MB · 2% CPU</text>
-  <text x="143" y="245" class="name">Orbit Mobile</text>
-  <text x="143" y="272" class="dim">Android test emulator</text>
-  <text x="143" y="297" style="fill:#94c4ff">Pixel 8 · 8 GB free</text>
-  <text x="143" y="351" class="name">Docs Preview</text>
-  <text x="143" y="379" style="fill:#ffcb82">Codex · 12 min left</text>
-  <rect x="143" y="395" width="126" height="41" rx="10" fill="#232a31" stroke="#49505a"/>
-  <text x="206" y="421" text-anchor="middle">Keep running</text>
-  <rect x="280" y="395" width="100" height="41" rx="10" fill="#392328" stroke="#87444e"/>
-  <text x="330" y="421" text-anchor="middle" style="fill:#ff98a3">Stop</text>
 </svg>

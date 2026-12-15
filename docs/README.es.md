@@ -24,8 +24,8 @@
   </p>
 
   <picture>
-    <source media="(max-width: 650px)" srcset="mobile.es.svg">
-    <img src="workflow.es.svg" width="100%" alt="Los puertos 5173 y 3000 corresponden a Atlas. Orbit usa un emulador Android. Puedes detener la prueba de Codex en el puerto 4173 y dejar los otros proyectos activos.">
+    <source media="(max-width: 650px)" srcset="mobile.svg">
+    <img src="workflow.svg" width="100%" alt="Los puertos 5173 y 3000 corresponden a Atlas. Orbit usa un emulador Android. Puedes detener la prueba de Codex en el puerto 4173 y dejar los otros proyectos activos.">
   </picture>
 </div>
 

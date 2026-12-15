@@ -25,7 +25,7 @@
 
   <picture>
     <source media="(max-width: 650px)" srcset="docs/mobile.svg">
-    <img src="docs/workflow.svg" width="100%" alt="Ports 5173 and 3000 belong to Atlas. Orbit uses an Android emulator. You can stop the temporary Codex preview on port 4173 and leave the other projects running.">
+    <img src="docs/workflow.svg" width="100%" alt="Atlas uses ports 5173 and 3000. Orbit Mobile runs on a Pixel 8 emulator. The red square stops only the temporary Codex preview on port 4173.">
   </picture>
 </div>
 
