@@ -6,8 +6,8 @@
 
   <p><a href="../README.md">English</a> · <strong>Español</strong></p>
 
-  <p><strong>Tus proyectos de localhost en un solo panel de Windows.</strong><br>
-  Abre cada aplicación por su nombre, identifica qué ocupa cada puerto<br> y detén los servidores de prueba que dejan activos tus agentes de IA.</p>
+  <p><strong>Gestiona tus proyectos de localhost en un solo panel de Windows.</strong><br>
+  Abre tus aplicaciones por nombre, identifica qué puertos usan y detén los servidores temporales que inician tus asistentes de IA.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Compilación de Windows" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -20,18 +20,28 @@
     <a href="#primeros-pasos">Primeros pasos</a> ·
     <a href="#asistentes-de-ia">Asistentes de IA</a> ·
     <a href="../CONTRIBUTING.md">Contribuir</a> ·
-    <a href="https://github.com/Dist6/portrove/issues/new/choose">Informar de un error</a>
+    <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a>
   </p>
 
-  <img src="quick-panel.png" width="450" alt="Panel de Portrove con seis proyectos, un servidor activo y su consumo de memoria y CPU">
+  <img src="workflow.es.svg" width="100%" alt="Alpine Shop inicia una tienda en el puerto 5173 y una API en el 3000. Un servidor de prueba independiente libera el puerto 4173 a los 30 minutos.">
 </div>
 
-## Qué puedes hacer con Portrove
+## Cómo funciona
 
-- **Conserva tus direcciones locales.** Reserva un puerto por proyecto y abre cada aplicación por su nombre.
-- **Inicia varios servicios.** Vincula el frontend y la API, elige el orden de inicio y revisa los registros de cada servicio.
-- **Encuentra procesos olvidados.** Revisa puertos, consumo de memoria y CPU. Portrove te permite detener los servicios que administra y deja intactos los procesos externos.
-- **Organiza tus emuladores Android.** Consulta el espacio disponible y reserva un dispositivo virtual para pruebas.
+1. **Elige una carpeta.** Revisa el comando sugerido y reserva un puerto. Agregar un proyecto no ejecuta sus scripts.
+2. **Inicia los servicios.** Vincula la API con el frontend, elige el orden de inicio y abre la aplicación por nombre. Revisa la CPU, la memoria y los registros en el mismo panel.
+3. **Termina una prueba.** Las ejecuciones temporales del asistente suelen detenerse a los 30 minutos o al cerrarse la conexión MCP. Usa **Keep running** para conservar una. Los servidores iniciados fuera de Portrove son de solo lectura.
+
+¿Trabajas con Android? Consulta los emuladores disponibles, revisa su espacio libre y elige uno para pruebas.
+
+<details>
+<summary>Ver el panel con seis proyectos de ejemplo</summary>
+
+<p align="center">
+  <img src="quick-panel.png" width="450" alt="Panel de Portrove con seis proyectos, un servidor activo y su consumo de memoria y CPU">
+</p>
+
+</details>
 
 ## Primeros pasos
 
@@ -109,7 +119,12 @@ Sal de Portrove antes de instalar una versión nueva. Para desinstalar, ejecuta 
 
 ## Comunidad
 
-Consulta la [guía para contribuir](../CONTRIBUTING.md), [abre una incidencia](https://github.com/Dist6/portrove/issues) o [informa de un problema de seguridad en privado](../SECURITY.md).
+| Quiero… | Por dónde empezar |
+| --- | --- |
+| Informar de un error o sugerir una mejora | [Abre una incidencia](https://github.com/Dist6/portrove/issues/new/choose) en español o inglés. |
+| Contribuir al proyecto | Lee la [guía de contribución](../CONTRIBUTING.md) y trabaja en una rama. |
+| Informar de una vulnerabilidad | Consulta la [política de seguridad](../SECURITY.md) y envía un informe privado. |
+| Administrar el repositorio | Consulta la [guía de mantenimiento](maintaining.es.md). |
 
 ## Licencia y créditos
 

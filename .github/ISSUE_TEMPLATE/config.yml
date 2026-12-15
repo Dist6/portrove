@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/Dist6/portrove/security/advisories/new
+    about: Send sensitive details directly to the maintainer.
+  - name: Getting started
+    url: https://github.com/Dist6/portrove#quick-start
+    about: Build Portrove and run your first project.
+  - name: Guía en español
+    url: https://github.com/Dist6/portrove/blob/main/docs/README.es.md
+    about: Consulta la guía de instalación y uso en español.

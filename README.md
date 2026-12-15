@@ -6,8 +6,8 @@
 
   <p><strong>English</strong> · <a href="docs/README.es.md">Español</a></p>
 
-  <p><strong>One Windows dashboard for all your localhost projects.</strong><br>
-  Open apps by name, see what’s using each port,<br> and stop test servers left running by AI coding agents.</p>
+  <p><strong>Manage localhost projects from one Windows panel.</strong><br>
+  Open apps by name, see which ports they use and clean up temporary servers started by AI assistants.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Windows build" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -20,18 +20,28 @@
     <a href="#quick-start">Quick start</a> ·
     <a href="#ai-assistants">AI assistants</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·
-    <a href="https://github.com/Dist6/portrove/issues/new/choose">Report a bug</a>
+    <a href="https://github.com/Dist6/portrove/issues/new/choose">Open an issue</a>
   </p>
 
-  <img src="docs/quick-panel.png" width="450" alt="Portrove showing six projects, one running server and its memory and CPU usage">
+  <img src="docs/workflow.svg" width="100%" alt="Alpine Shop starts a storefront on port 5173 and a catalog API on port 3000. The separate test server releases port 4173 after 30 minutes.">
 </div>
 
-## What you can do with Portrove
+## How it works
 
-- **Keep local addresses stable.** Reserve a port for each project and open apps by name.
-- **Run services together.** Link a frontend and API, choose their startup order and inspect each service’s logs.
-- **Find forgotten servers.** Review ports, memory and CPU usage. Stop managed runs while leaving external processes untouched.
-- **Organize Android emulators.** Check available storage and set aside a virtual device for testing.
+1. **Add a folder.** Review the suggested command and reserve a port. Importing a project does not run its scripts.
+2. **Start your stack.** Link your API to your frontend, choose the startup order and open the app by name. Check CPU, memory and logs from the same panel.
+3. **Finish a test.** Temporary assistant runs normally stop after 30 minutes or when their MCP connection closes. Choose **Keep running** to keep one. Servers started outside Portrove are read-only.
+
+Working on Android? See which emulators are available, check free space and mark a device for testing.
+
+<details>
+<summary>See the desktop panel with six example projects</summary>
+
+<p align="center">
+  <img src="docs/quick-panel.png" width="450" alt="Portrove showing six projects, one running server and its memory and CPU usage">
+</p>
+
+</details>
 
 ## Quick start
 
@@ -110,6 +120,9 @@ Quit the previous app and its supervisor first. On first launch Portrove imports
 
 ## Build and verify
 
+<details>
+<summary>Windows tests and local packaging</summary>
+
 Use Windows x64, Visual Studio C++ build tools, Rust, Git, Node and PowerShell 7. Run from the repository root.
 
 ```powershell
@@ -125,13 +138,19 @@ pwsh -File tests/package.ps1 -Zip (Get-Item target/dist/*.zip).FullName
 
 The desktop checks require an interactive Windows session. The Codex test requires the native CLI executable. It installs in an isolated profile and does not send a model request. Desktop results in `target/portrove-slint-desktop-check/results.json` include UI and supervisor private bytes in MiB. Development servers are measured separately. The temporary file picker exits after selection or cancellation.
 
+</details>
+
 ## Community
 
-Read the [contribution guide](CONTRIBUTING.md), [open an issue](https://github.com/Dist6/portrove/issues) or [report a security concern privately](SECURITY.md).
+| I want to… | Where to start |
+| --- | --- |
+| Report a bug or suggest a feature | [Open an issue](https://github.com/Dist6/portrove/issues/new/choose) in English or Spanish. |
+| Improve Portrove | Read the [contributing guide](CONTRIBUTING.md) and work on a branch. |
+| Report a vulnerability | Follow the [security policy](SECURITY.md) and send a private report. |
 
 ## License and credits
 
-Original Portrove code is MIT licensed. Third-party components retain their licenses. See [LICENSE](LICENSE) and the Windows package's THIRD-PARTY.txt.
+Portrove is licensed under the [MIT License](LICENSE). Third-party components retain their own terms. Locally built ZIPs include dependency notices in `THIRD-PARTY.txt`.
 
 <details>
 <summary>Third-party software, icons and fonts</summary>

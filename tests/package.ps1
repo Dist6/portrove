@@ -10,7 +10,7 @@ $info=(Get-Item -LiteralPath (Join-Path $payload 'portrove.exe')).VersionInfo
 if ($info.ProductName -ne 'Portrove' -or $info.OriginalFilename -ne 'portrove.exe') {throw 'Invalid Windows product identity'}
 $plugin=Get-Content -LiteralPath (Join-Path $payload 'integrations/codex/.codex-plugin/plugin.json') -Raw | ConvertFrom-Json
 if ($info.ProductVersion -ne $plugin.version) {throw 'Plugin and application versions differ'}
-foreach ($file in @('integrations/.agents/plugins/marketplace.json','integrations/codex/.mcp.json','integrations/codex/.codex-plugin/plugin.json','Install.cmd','THIRD-PARTY.txt','LICENSE','docs/README.es.md','SECURITY.md','CONTRIBUTING.md','integrations/codex/skills/portrove/SKILL.md')) {
+foreach ($file in @('integrations/.agents/plugins/marketplace.json','integrations/codex/.mcp.json','integrations/codex/.codex-plugin/plugin.json','Install.cmd','THIRD-PARTY.txt','LICENSE','docs/README.es.md','docs/workflow.svg','docs/workflow.es.svg','docs/maintaining.es.md','SECURITY.md','CONTRIBUTING.md','integrations/codex/skills/portrove/SKILL.md')) {
     if (!(Test-Path -LiteralPath (Join-Path $payload $file))) {throw "Package file missing: $file"}
 }
 if (Get-ChildItem -LiteralPath $payload -Force -Recurse -File | Where-Object Name -In 'server.json','projects.json','config.toml','activity.json') {throw 'Personal data in distribution'}
