@@ -23,7 +23,10 @@
     <a href="https://github.com/Dist6/portrove/issues/new/choose">Open an issue</a>
   </p>
 
-  <img src="docs/workflow.svg" width="100%" alt="Alpine Shop starts a storefront on port 5173 and a catalog API on port 3000. The separate test server releases port 4173 after 30 minutes.">
+  <picture>
+    <source media="(max-width: 650px)" srcset="docs/mobile.svg">
+    <img src="docs/workflow.svg" width="100%" alt="Alpine Shop starts a storefront on port 5173 and a catalog API on port 3000. The separate test server releases port 4173 after 30 minutes.">
+  </picture>
 </div>
 
 ## How it works

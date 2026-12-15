@@ -23,7 +23,10 @@
     <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a>
   </p>
 
-  <img src="workflow.es.svg" width="100%" alt="Alpine Shop inicia una tienda en el puerto 5173 y una API en el 3000. Un servidor de prueba independiente libera el puerto 4173 a los 30 minutos.">
+  <picture>
+    <source media="(max-width: 650px)" srcset="mobile.es.svg">
+    <img src="workflow.es.svg" width="100%" alt="Alpine Shop inicia una tienda en el puerto 5173 y una API en el 3000. Un servidor de prueba independiente libera el puerto 4173 a los 30 minutos.">
+  </picture>
 </div>
 
 ## Cómo funciona
