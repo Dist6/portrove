@@ -1,7 +1,11 @@
+import { Art } from "projects.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Control, Glyph, Label, Palette } from "controls.slint";
 
 export struct SettingsState {
+    system-theme: bool,
+    alerts: bool,
+    alert-sound: bool,
     quit-on-close: bool,
     release-window-on-close: bool,
     startup-page: int,
@@ -20,40 +24,6 @@ component SettingsDivider inherits Rectangle {
     background: Palette.line;
 }
 
-component Card inherits Rectangle {
-    in property <string> title;
-    in property <image> icon;
-    in property <bool> has-icon;
-    in property <string> button;
-    in property <image> button-icon;
-    in property <length> button-width: 148px;
-    callback clicked();
-
-    border-width: 1px;
-    border-color: Palette.line;
-    border-radius: 12px;
-    background: Palette.canvas;
-
-    if root.has-icon: Glyph {
-        x: 14px; y: 15px; width: 15px; height: 15px;
-        source: root.icon;
-    }
-    Label {
-        x: root.has-icon ? 36px : 14px;
-        width: root.width - self.x - (root.button == "" ? 14px : root.button-width + 22px);
-        y: 0px; height: 43px;
-        text: root.title; font-weight: 650;
-    }
-    if root.button != "": Control {
-        x: root.width - root.button-width - 14px; y: 7px;
-        width: root.button-width; height: 30px;
-        label: root.button; glyph: root.button-icon; has-glyph: true;
-        clicked => { root.clicked(); }
-    }
-    SettingsDivider { x: 0px; y: 43px; width: root.width; }
-    @children
-}
-
 component SettingToggle inherits Rectangle {
     in property <string> label;
     in property <string> description;
@@ -70,10 +40,10 @@ component SettingToggle inherits Rectangle {
     forward-focus: focus;
 
     Rectangle {
-        x: 0px; y: 12px; width: 30px; height: 18px;
+        x: root.width - 30px; y: 12px; width: 30px; height: 18px;
         border-width: 1px; border-radius: 9px;
-        border-color: focus.has-focus ? Palette.text : root.checked ? Palette.orange : #6b6b6b;
-        background: root.checked ? Palette.orange : #272727;
+        border-color: focus.has-focus ? Palette.text : root.checked ? Palette.accent : #6b6b6b;
+        background: root.checked ? Palette.accent : Palette.hover;
         opacity: root.enabled ? 1 : 0.55;
         Rectangle {
             x: root.checked ? 15px : 3px; y: 3px;
@@ -82,7 +52,7 @@ component SettingToggle inherits Rectangle {
         }
     }
     Label {
-        x: 39px; y: 0px; width: root.width - 39px; height: 42px;
+        x: 0px; y: 0px; width: root.width - 44px; font-size: 14px; height: 42px;
         text: root.label; color: root.enabled ? Palette.secondary : Palette.muted;
         wrap: word-wrap; overflow: clip;
     }
@@ -90,7 +60,7 @@ component SettingToggle inherits Rectangle {
         visible: root.description != "";
         x: 0px; y: 40px; width: root.width;
         height: self.preferred-height; vertical-alignment: top;
-        text: root.description; color: Palette.muted;
+        text: root.description; font-size: 13px; color: Palette.muted;
         wrap: word-wrap; overflow: clip;
     }
     focus := FocusScope {
@@ -99,7 +69,7 @@ component SettingToggle inherits Rectangle {
         focus-on-click: false;
         TouchArea {
             enabled: root.enabled; mouse-cursor: pointer;
-            clicked => { focus.focus(); root.toggled(); }
+            clicked => { root.toggled(); }
         }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") { root.toggled(); return accept; }
@@ -118,21 +88,21 @@ component SettingSelect inherits Rectangle {
     private property <bool> stacked: root.stack-narrow && root.width < 400px;
     callback chosen(int);
 
-    height: root.stacked ? 83px : 54px;
+    height: root.stacked ? 83px : 48px;
     Label {
         x: 0px; y: 0px;
         width: root.stacked ? root.width : root.width - picker.width - 12px;
         height: root.stacked ? 39px : root.height;
-        text: root.label; wrap: word-wrap; overflow: clip;
+        text: root.label; font-size: 14px; wrap: word-wrap; overflow: clip;
     }
     picker := Control {
         x: root.stacked ? 0px : root.width - self.width;
-        y: root.stacked ? 40px : 8px;
+        y: root.stacked ? 40px : 6px; label-size: 13px;
         width: min(root.width, root.control-width); height: 36px;
-        side-padding: 12px;
+        centered: false; side-padding: 10px;
         background: Palette.chrome;
-        border-color: #6b6b6b;
-        label: root.options[root.selected] + "   ";
+        border-color: Palette.border;
+        label: root.options[root.selected];
         clicked => { choices.show(); }
         Glyph {
             x: picker.width - 22px; y: 12px;
@@ -170,7 +140,7 @@ component Shortcut inherits Rectangle {
         font-size: 13px; wrap: word-wrap; overflow: clip;
     }
     Rectangle {
-        x: min(181px, root.width - 80px); y: 7px;
+        x: root.width - self.width; y: 7px;
         width: shortcut-text.preferred-width + 12px; height: 24px;
         border-width: 1px; border-color: Palette.border; border-radius: 4px;
         Label {
@@ -193,157 +163,140 @@ export component SettingsPage inherits Rectangle {
 
     private property <[int]> refresh-values: [1000, 2500, 5000, 10000];
     private property <[int]> space-values: [256, 512, 1024, 2048, 4096];
-    private property <length> page-inset: root.width < 525px ? 16px : root.width <= 954px ? 22px : 32px;
-    private property <bool> one-column: root.width - 2 * root.page-inset < 740px;
-    private property <length> card-width: root.one-column ? grid.width : (grid.width - 16px) / 2;
-    private property <length> right-x: root.one-column ? 0px : root.card-width + 16px;
-
+    in property <bool> connecting;
+    private property <int> group;
+    in property <length> rail;
+    private property <length> span: min(650px, self.width - self.rail - 48px);
+    Label {
+        x: 20px; y: 14px; height: 36px;
+        text: "Settings"; font-size: 25px; font-weight: 620;
+    }
+    Control {
+        x: parent.width - 54px; y: 15px; width: 34px;
+        label: "Close settings"; icon-only: true; glyph: Art.close; quiet: true;
+        clicked => { root.action("dismiss"); }
+    }
+    Rectangle {
+        x: root.rail + 12px; y: 75px; height: parent.height - self.y - 20px; width: 1px; background: Palette.line;
+    }
+    VerticalLayout {
+        x: 8px; y: 74px; width: root.rail - 4px; height: self.preferred-height; spacing: 5px;
+        for label[i] in ["General","Monitoring","MCP","Help"]: Control {
+            height: root.rail < 110px ? 58px : 40px;
+            label: label; label-size: 14px; side-padding: 10px; quiet: true; centered: false;
+            glyph: [Art.settings, Art.cpu, Art.plug, Art.logs][i]; has-glyph: true;
+            stacked: root.rail < 110px;
+            selected: root.connecting ? i == 2 : root.group == i;
+            clicked => {
+                if i == 2 { if !root.connecting { root.action("connect"); } }
+                else {
+                    if root.connecting { root.action("integration:close"); }
+                    root.group = i; scroll.content-y = 0px;
+                }
+            }
+        }
+    }
     scroll := ScrollView {
-        x: 0px; y: 0px; width: root.width; height: root.height;
-        content-width: self.visible-width;
-        content-height: max(self.visible-height, grid.y + grid.height + 32px);
-        horizontal-scrollbar-policy: always-off;
-        vertical-scrollbar-policy: always-on;
-
-        Label {
-            x: root.page-inset; y: 28px;
-            width: scroll.visible-width - 2 * root.page-inset; height: 42px;
-            text: "Settings"; font-size: root.one-column ? 26px : 30px; font-weight: 650;
-        }
-
-        Control {
-            x: scroll.visible-width - root.page-inset - 118px; y: 31px; width: 118px;
-            label: "Quit Portrove"; label-size: 13px; quiet: true;
-            clicked => { root.action("quit"); }
-        }
-        grid := Rectangle {
-            x: root.page-inset; y: 91px;
-            width: scroll.visible-width - 2 * root.page-inset;
-            height: data.y + data.height;
-
-            integrations := Card {
-                x: 0px; y: 0px; width: root.card-width;
-                height: 76px + integration-note.preferred-height;
-                title: "AI assistants"; icon: root.plug-icon; has-icon: true;
-                button: "Set up"; button-icon: root.plug-icon;
-                clicked => { root.action("connect"); }
-                integration-note := Label {
-                    x: 14px; y: 55px; width: parent.width - 28px;
-                    height: self.preferred-height;
-                    text: "Connect Codex, Antigravity, Claude Code or another local MCP client.";
-                    color: Palette.muted; wrap: word-wrap; overflow: clip;
+        visible: !root.connecting;
+        x: root.rail + 28px; y: 72px; width: parent.width - self.x; height: parent.height - self.y;
+        content-width: self.visible-width; content-height: max(self.visible-height, rows.preferred-height + 24px);
+        horizontal-scrollbar-policy: always-off; vertical-scrollbar-policy: as-needed;
+        rows := VerticalLayout {
+            x: 0px; y: 0px; width: root.span; height: self.preferred-height;
+            if root.group == 0: VerticalLayout {
+                Rectangle {
+                    height: 50px;
+                    Label { x: 0px; text: "Appearance"; font-size: 14px; }
+                    HorizontalLayout {
+                        x: parent.width - 209px; width: 209px; height: 32px; spacing: 4px;
+                        for mode[i] in ["System","Dark","Light"]: Control {
+                            width: 67px; height: 32px; label: mode; label-size: 13px; side-padding: 3px;
+                            selected: root.state.system-theme ? i == 0 : (Palette.light ? i == 2 : i == 1);
+                            quiet: true;
+                            clicked => { root.action(["system-theme","dark-theme","light-theme"][i]); }
+                        }
+                    }
                 }
-            }
-            window-behavior := Card {
-                x: root.right-x; y: root.one-column ? integrations.height + 16px : 0px;
-                width: root.card-width; height: release.y + release.height + 12px;
-                title: "Window behavior";
-                quit := SettingToggle {
-                    x: 14px; y: 48px; width: parent.width - 28px;
-                    label: "Quit when the window closes";
-                    description: "Off keeps Portrove and its runs available in the Windows notification area. On stops Portrove and its managed runs.";
-                    checked: root.state.quit-on-close;
-                    toggled => { root.action("toggle-tray"); }
-                }
-                SettingsDivider { x: 14px; y: release.y; width: parent.width - 28px; }
-                release := SettingToggle {
-                    x: 14px; y: quit.y + quit.height + 3px; width: parent.width - 28px;
-                    label: "Release window memory when closed"; enabled: !root.state.quit-on-close;
-                    checked: root.state.release-window-on-close;
-                    toggled => { root.action("toggle-release"); }
-                }
-            }
-            workspace := Card {
-                x: 0px; y: max(integrations.y + integrations.height, window-behavior.y + window-behavior.height) + 16px;
-                width: root.card-width; height: compact.y + compact.height + 14px;
-                title: "Workspace";
-                startup := SettingSelect {
-                    x: 14px; y: 50px; width: parent.width - 28px; control-width: 121px;
-                    label: "Startup section"; chevron: root.chevron-icon;
-                    options: ["Projects", "TCP ports", "Processes", "Android", "Activity"];
-                    selected: clamp(root.state.startup-page, 0, 4);
+                SettingsDivider {}
+                SettingSelect {
+                    label: "Open on startup"; chevron: root.chevron-icon; control-width: 140px;
+                    options: ["Projects", "Ports", "Processes", "Android", "Activity"];
+                    selected: clamp(root.state.startup-page,0,4);
                     chosen(i) => { root.action("startup:" + i); }
                 }
-                SettingsDivider { x: 14px; y: restore.y; width: parent.width - 28px; }
-                restore := SettingToggle {
-                    x: 14px; y: startup.y + startup.height; width: parent.width - 28px;
-                    label: "Restore the last section"; description: "Overrides the startup section.";
-                    checked: root.state.restore-page;
+                SettingToggle {
+                    label: "Reopen the last section instead"; checked: root.state.restore-page;
                     toggled => { root.action("restore"); }
                 }
-                SettingsDivider { x: 14px; y: compact.y; width: parent.width - 28px; }
-                compact := SettingToggle {
-                    x: 14px; y: restore.y + restore.height; width: parent.width - 28px;
-                    label: "Compact tables"; description: "Fits more rows on screen.";
-                    checked: root.state.compact-rows;
+                SettingsDivider {}
+                SettingToggle {
+                    label: "Quit when closing the window"; checked: root.state.quit-on-close;
+                    description: root.state.quit-on-close ? "Quitting stops apps started by Portrove." : "Portrove stays in the tray and keeps your apps running.";
+                    toggled => { root.action("toggle-tray"); }
+                }
+                if !root.state.quit-on-close: SettingToggle {
+                    label: "Free window memory in the tray"; checked: root.state.release-window-on-close;
+                    toggled => { root.action("toggle-release"); }
+                }
+                SettingsDivider {}
+                SettingToggle {
+                    label: "Compact lists"; checked: root.state.compact-rows;
                     toggled => { root.action("compact-rows"); }
                 }
+                Control {
+                    width: 140px; centered: false; side-padding: 0px; label: "Quit Portrove"; quiet: true; label-size: 13px;
+                    glyph: Art.power; has-glyph: true; clicked => { root.action("quit"); }
+                }
             }
-            monitoring := Card {
-                x: root.right-x; y: root.one-column ? workspace.y + workspace.height + 16px : workspace.y;
-                width: root.card-width; height: stop.y + stop.height + 12px;
-                title: "Monitoring";
-                refresh := SettingSelect {
-                    x: 14px; y: 50px; width: parent.width - 28px; control-width: 175px;
-                    label: "Live refresh"; chevron: root.chevron-icon;
-                    options: ["Every second", "Every 2.5 seconds", "Every 5 seconds", "Every 10 seconds"];
+            if root.group == 1: VerticalLayout {
+                SettingSelect {
+                    label: "Refresh usage"; chevron: root.chevron-icon; control-width: 170px;
+                    options: ["Every second","Every 2.5 seconds","Every 5 seconds","Every 10 seconds"];
                     selected: root.state.refresh-ms == 1000 ? 0 : root.state.refresh-ms == 5000 ? 2 : root.state.refresh-ms == 10000 ? 3 : 1;
                     chosen(i) => { root.action("refresh-rate:" + root.refresh-values[i]); }
                 }
-                SettingsDivider { x: 14px; y: ports.y; width: parent.width - 28px; }
-                ports := SettingToggle {
-                    x: 14px; y: refresh.y + refresh.height; width: parent.width - 28px;
-                    label: "Show all TCP ports"; checked: root.state.all-ports;
+                SettingsDivider {}
+                SettingToggle {
+                    label: "Show all listening ports by default"; checked: root.state.all-ports;
                     toggled => { root.action("default-ports"); }
                 }
-                SettingsDivider { x: 14px; y: processes.y; width: parent.width - 28px; }
-                processes := SettingToggle {
-                    x: 14px; y: ports.y + ports.height; width: parent.width - 28px;
-                    label: "Show Windows processes by default";
-                    description: "Includes processes outside Portrove.";
-                    checked: root.state.windows-processes;
+                SettingToggle {
+                    label: "Include Windows processes by default"; checked: root.state.windows-processes;
                     toggled => { root.action("default-processes"); }
                 }
-                SettingsDivider { x: 14px; y: stop.y; width: parent.width - 28px; }
-                stop := SettingToggle {
-                    x: 14px; y: processes.y + processes.height; width: parent.width - 28px;
+                SettingToggle {
+                    label: "Tray reminders and errors"; checked: root.state.alerts;
+                    toggled => { root.action("alerts"); }
+                }
+                if root.state.alerts: SettingToggle {
+                    label: "Notification sounds"; checked: root.state.alert-sound;
+                    toggled => { root.action("alert-sound"); }
+                }
+                SettingToggle {
                     label: "Confirm before stopping a run"; checked: root.state.confirm-stop;
                     toggled => { root.action("confirm-stop"); }
                 }
-            }
-            android := Card {
-                x: 0px; y: max(workspace.y + workspace.height, monitoring.y + monitoring.height) + 16px;
-                width: root.card-width; height: space.y + space.height + 11px;
-                title: "Android";
-                space := SettingSelect {
-                    x: 14px; y: 50px; width: parent.width - 28px; control-width: 107px;
-                    stack-narrow: true;
-                    label: "Minimum free space for an emulator recommendation"; chevron: root.chevron-icon;
-                    options: ["256 MiB", "512 MiB", "1 GiB", "2 GiB", "4 GiB"];
-                    selected: root.state.android-min-mib == 256 ? 0 : root.state.android-min-mib == 1024 ? 2 :
-                        root.state.android-min-mib == 2048 ? 3 : root.state.android-min-mib == 4096 ? 4 : 1;
+                SettingsDivider {}
+                SettingSelect {
+                    label: "Free space for Android tests"; chevron: root.chevron-icon; control-width: 120px;
+                    options: ["256 MiB","512 MiB","1 GiB","2 GiB","4 GiB"];
+                    selected: root.state.android-min-mib == 256 ? 0 : root.state.android-min-mib == 1024 ? 2 : root.state.android-min-mib == 2048 ? 3 : root.state.android-min-mib == 4096 ? 4 : 1;
                     chosen(i) => { root.action("android-space:" + root.space-values[i]); }
                 }
             }
-            shortcuts := Card {
-                x: root.right-x; y: root.one-column ? android.y + android.height + 16px : android.y;
-                width: root.card-width; height: 176px;
-                title: "Keyboard shortcuts";
-                Shortcut { x: 14px; y: 48px; width: parent.width - 28px; label: "Quick switch"; keys: "Ctrl+K"; }
-                SettingsDivider { x: 14px; y: 86px; width: parent.width - 28px; }
-                Shortcut { x: 14px; y: 86px; width: parent.width - 28px; label: "Add project"; keys: "Ctrl+N"; }
-                SettingsDivider { x: 14px; y: 124px; width: parent.width - 28px; }
-                Shortcut { x: 14px; y: 124px; width: parent.width - 28px; label: "Find in the current view"; keys: "/"; }
-            }
-            data := Card {
-                x: 0px; y: max(android.y + android.height, shortcuts.y + shortcuts.height) + 16px;
-                width: root.card-width; height: 91px;
-                title: "Local data"; button: "Open folder"; button-width: 132px; button-icon: root.folder-icon;
-                clicked => { root.action("data-folder"); }
-                Label {
-                    x: 14px; y: 50px; width: parent.width - 28px; height: 32px;
-                    text: root.state.data-path;
-                    color: Palette.muted; font-family: "Geist Mono"; font-size: 13px;
+            if root.group == 3: VerticalLayout {
+                Shortcut { label: "Quick switch"; keys: "Ctrl+K"; }
+                Shortcut { label: "Add project"; keys: "Ctrl+N"; }
+                Shortcut { label: "Search this view"; keys: "/"; }
+                SettingsDivider {}
+                Control {
+                    label: "Open local data folder"; glyph: root.folder-icon; has-glyph: true; quiet: true; centered: false; side-padding: 0px;
+                    clicked => { root.action("data-folder"); }
+                }
+                Label { text: root.state.data-path; font-size: 13px; color: Palette.muted; wrap: word-wrap; }
+                Control {
+                    label: "About Portrove"; quiet: true; centered: false; side-padding: 0px;
+                    clicked => { root.action("about"); }
                 }
             }
         }
@@ -357,17 +310,17 @@ component ClientTab inherits Rectangle {
     in property <bool> selected;
     callback chosen();
     height: 68px;
-    border-radius: 5px;
-    border-width: root.selected || focus.has-focus ? 1px : 0px;
-    border-color: Palette.orange;
-    background: hit.has-hover || root.selected ? Palette.selected : Palette.surface;
+    border-radius: 10px; border-width: 1px;
+    border-color: focus.has-focus ? Palette.text : root.selected ? Palette.selected : Palette.line;
+    background: root.selected ? Palette.selected : hit.has-hover ? Palette.hover : Palette.canvas;
+    animate background { duration: 110ms; }
     accessible-role: button;
     accessible-label: root.name;
     accessible-action-default => { root.chosen(); }
     forward-focus: focus;
     if root.key != "other": Image {
         x: (parent.width - self.width) / 2; y: 7px;
-        width: 26px; height: 26px; image-fit: contain;
+        width: 25px; height: 25px; image-fit: contain;
         source: root.key == "codex" ? @image-url("../../../ui/brands/codex.png")
             : root.key == "claude" ? @image-url("../../../ui/brands/claude.png")
             : @image-url("../../../ui/brands/antigravity.svg");
@@ -379,14 +332,14 @@ component ClientTab inherits Rectangle {
     Label {
         x: 2px; y: 39px; width: parent.width - 4px; height: 19px;
         text: root.name; color: root.selected ? Palette.text : Palette.secondary;
-        horizontal-alignment: center; font-size: root.width < 80px ? 12px : 13px;
+        horizontal-alignment: center; font-size: root.width < 85px ? 11px : 13px;
         font-weight: root.selected ? 600 : 500;
     }
     focus := FocusScope {
         focus-on-click: false;
         hit := TouchArea {
             mouse-cursor: pointer;
-            clicked => { focus.focus(); root.chosen(); }
+            clicked => { root.chosen(); }
         }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") { root.chosen(); return accept; }
@@ -402,59 +355,44 @@ export component IntegrationDialog inherits Rectangle {
     in property <image> plug-icon;
     in property <image> copy-icon;
     in property <image> close-icon;
-    in property <image> manual-icon;
+    in property <string> connected;
+    in property <bool> setup-busy;
+    in property <bool> registered;
+    in property <string> setup-note;
     private property <bool> manual;
     callback action(string);
-    background: #000000a0;
+    in property <bool> embedded;
+    background: root.embedded ? Palette.canvas : #000000a0;
     changed client => { prompt-scroll.content-y = 0px; }
     changed manual => { prompt-scroll.content-y = 0px; }
 
-    TouchArea { clicked => { root.action("close"); } }
+    if !root.embedded: TouchArea { clicked => { root.action("close"); } }
     panel := Rectangle {
-        width: min(520px, root.width - 24px);
-        height: min(496px, root.height - 24px);
-        border-radius: 13px; border-width: 1px; border-color: Palette.line;
-        background: Palette.surface;
+        x: root.embedded ? 0px : (root.width - self.width) / 2;
+        width: root.embedded ? min(650px, root.width) : min(520px, root.width - 24px);
+        height: root.embedded ? parent.height : min(510px, root.height - 24px);
+        border-radius: 13px; border-width: root.embedded ? 0px : 1px; border-color: Palette.line;
+        background: root.embedded ? Palette.canvas : Palette.surface;
         TouchArea {}
         FocusScope {
             capture-key-pressed(event) => {
                 if (event.text == Key.Escape) { root.action("close"); return accept; }
                 return reject;
             }
-            Label {
-                x: 24px; y: 24px; width: parent.width - 88px; height: 34px;
-                text: "Set up an AI assistant"; font-size: 18px; font-weight: 650;
+            property <length> inset: root.embedded ? 0px : 20px;
+            property <length> offset: root.embedded ? 0px : 48px;
+            if !root.embedded: Label {
+                x: 20px; y: 10px; height: 34px;
+                text: "MCP connections"; font-size: 18px; font-weight: 600;
             }
-            close := Rectangle {
-                x: parent.width - 48px; y: 25px; width: 32px; height: 32px;
-                background: close-touch.has-hover ? Palette.selected : Palette.surface;
-                border-radius: 6px;
-                border-width: close-focus.has-focus ? 1px : 0px;
-                border-color: Palette.orange;
-                accessible-role: button; accessible-label: "Close";
-                accessible-action-default => { root.action("close"); }
-                forward-focus: close-focus;
-                if root.close-icon.width > 0: Glyph {
-                    x: 7px; y: 7px; width: 18px; height: 18px;
-                    source: root.close-icon; tint: Palette.text;
-                }
-                if root.close-icon.width == 0: Path {
-                    x: 10px; y: 10px; width: 12px; height: 12px;
-                    stroke: Palette.text; stroke-width: 1.6px;
-                    commands: "M 2 2 L 10 10 M 10 2 L 2 10";
-                }
-                close-focus := FocusScope {
-                    focus-on-click: false;
-                    close-touch := TouchArea { mouse-cursor: pointer; clicked => { root.action("close"); } }
-                    key-pressed(event) => {
-                        if (event.text == Key.Return || event.text == " ") { root.action("close"); return accept; }
-                        return reject;
-                    }
-                }
+            if !root.embedded: Control {
+                x: parent.width - 48px; y: 10px; width: 34px;
+                label: "Close"; icon-only: true; glyph: root.close-icon; quiet: true;
+                clicked => { root.action("close"); }
             }
             tabs := HorizontalLayout {
-                x: 24px; y: 72px; width: parent.width - 48px; height: 68px;
-                spacing: 3px;
+                x: parent.inset; y: parent.offset; width: parent.width - 2 * self.x; height: 68px;
+                spacing: 6px;
                 ClientTab {
                     horizontal-stretch: 1; name: "Codex"; key: "codex"; selected: root.client == self.key;
                     chosen => { root.action("client:codex"); }
@@ -464,32 +402,54 @@ export component IntegrationDialog inherits Rectangle {
                     chosen => { root.action("client:antigravity"); }
                 }
                 ClientTab {
-                    horizontal-stretch: 1; name: "Claude Code"; key: "claude"; selected: root.client == self.key;
+                    horizontal-stretch: 1; name: root.width < 430px ? "Claude" : "Claude Code"; key: "claude"; selected: root.client == self.key;
                     chosen => { root.action("client:claude"); }
                 }
                 ClientTab {
-                    horizontal-stretch: 1; name: "Other MCP"; key: "other"; generic: root.plug-icon; selected: root.client == self.key;
+                    horizontal-stretch: 1; name: "Other"; key: "other"; generic: root.plug-icon; selected: root.client == self.key;
                     chosen => { root.action("client:other"); }
                 }
             }
-            SettingsDivider { x: 24px; y: 141px; width: parent.width - 48px; }
             Label {
-                x: 24px; y: 147px; width: parent.width - 48px; height: 31px;
-                text: root.client != "codex" ? "Preview only. This client has not been tested." : root.manual ? "Add this local server to the MCP settings for your client."
-                                  : "Paste into a local chat. Copying alone does not connect it.";
+                x: parent.inset; y: tabs.y + 80px; width: parent.width - 2 * self.x - (root.client == "codex" ? 174px : 0px);
+                height: 34px; font-weight: 550; font-size: 14px;
+                text: root.connected == "" ? "No active connections" : "Connected · " + root.connected;
+                color: root.connected == "" ? Palette.secondary : Palette.green;
+            }
+            if root.client == "codex": Control {
+                x: parent.width - parent.inset - 168px; y: tabs.y + 80px; width: 34px;
+                glyph: Art.refresh; icon-only: true; label: "Check Codex registration"; quiet: true;
+                enabled: !root.setup-busy; clicked => { root.action("check-codex"); }
+                Tooltip { text: @markdown("Check Codex registration"); }
+            }
+            if root.client == "codex": Control {
+                x: parent.width - parent.inset - self.width; y: tabs.y + 80px; width: 129px;
+                label-size: 13px; side-padding: 4px; primary: !root.registered; glyph: root.plug-icon; has-glyph: true;
+                label: root.setup-busy ? "Checking…" : root.registered ? "Remove" : "Set up Codex"; enabled: !root.setup-busy;
+                clicked => { root.action(root.registered ? "remove-codex" : "setup-codex"); }
+            }
+            Label {
+                x: parent.inset; y: tabs.y + 120px; width: parent.width - 2 * self.x; height: 47px;
+                text: root.client != "codex" ? "This client is untested. Review the configuration before connecting." :
+                    root.setup-note != "" ? root.setup-note : root.manual ? "Add this entry to config.toml, then restart Codex." :
+                    "Allow Codex to inspect projects, read logs and run saved commands via MCP.";
                 color: Palette.muted; font-size: 13px; wrap: word-wrap; overflow: clip;
             }
             Rectangle {
-                x: 24px; y: 187px;
-                width: parent.width - 48px; height: parent.height - self.y - 71px;
+                x: parent.inset; y: tabs.y + 174px;
+                width: parent.width - 2 * self.x; height: parent.height - self.y - 18px;
                 border-radius: 8px; border-width: 1px; border-color: Palette.line;
                 background: Palette.canvas; clip: true;
                 Rectangle {
                     x: 1px; y: 1px; width: parent.width - 2px; height: 43px;
                     background: Palette.surface;
-                    Label {
-                        x: 12px; y: 0px; height: parent.height; width: parent.width - 103px;
-                        text: root.manual ? "Configuration" : "Setup prompt"; font-weight: 650;
+                    HorizontalLayout {
+                        x: 6px; y: 6px; width: min(165px, parent.width - 102px); height: 31px; spacing: 2px;
+                        for manual in [false,true]: Control {
+                            label: manual ? "Config" : "Prompt"; label-size: 12px; side-padding: 3px;
+                            height: 31px; quiet: true; selected: manual == root.manual;
+                            clicked => { root.manual = manual; prompt-scroll.content-y = 0px; }
+                        }
                     }
                     Control {
                         x: parent.width - 90px; y: 7px; width: 82px; height: 30px;
@@ -506,9 +466,9 @@ export component IntegrationDialog inherits Rectangle {
                     horizontal-scrollbar-policy: always-off;
                     prompt-text := TextInput {
                         width: prompt-scroll.visible-width - 8px; height: prompt-scroll.content-height;
-                        font-family: "Geist Mono"; font-size: 14px;
+                        font-family: root.manual ? "Geist Mono" : "Geist"; font-size: root.manual ? 12px : 14px;
                         color: Palette.secondary;
-                        selection-background-color: #84541f;
+                        selection-background-color: Palette.selection;
                         selection-foreground-color: Palette.text;
                         read-only: true; single-line: false; wrap: word-wrap;
                         text: root.manual ? root.config : root.prompt;
@@ -522,16 +482,6 @@ export component IntegrationDialog inherits Rectangle {
                         }
                     }
                 }
-            }
-            SettingsDivider { x: 24px; y: parent.height - 57px; width: parent.width - 48px; }
-            Control {
-                x: 24px; y: parent.height - 49px; width: 136px; height: 32px;
-                label: root.manual ? "Setup prompt" : "Manual setup";
-                glyph: root.manual-icon; has-glyph: true;
-                side-padding: 5px;
-                border-width: 0px;
-                background: Palette.surface;
-                clicked => { root.manual = !root.manual; }
             }
         }
     }

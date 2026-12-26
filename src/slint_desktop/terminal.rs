@@ -1,13 +1,13 @@
 use slint::StyledText;
 use std::fmt::Write;
 
-pub fn styled(output: &str) -> StyledText {
+pub fn styled(output: &str, light: bool) -> StyledText {
     let mut markup = String::with_capacity(output.len().saturating_mul(2));
     for (index, line) in output.lines().enumerate() {
         if index > 0 {
             markup.push_str("  \n");
         }
-        let accent = severity(line);
+        let accent = severity(line, light);
         if let Some(color) = accent {
             let _ = write!(markup, "<font color=\"{color}\">");
         }
@@ -31,7 +31,7 @@ pub fn styled(output: &str) -> StyledText {
     StyledText::from_markdown(&markup).unwrap_or_else(|_| StyledText::from_plain_text(output))
 }
 
-fn severity(line: &str) -> Option<&'static str> {
+fn severity(line: &str, light: bool) -> Option<&'static str> {
     let lower = line.to_ascii_lowercase();
     let contains = |words: &[&str]| {
         lower
@@ -48,17 +48,17 @@ fn severity(line: &str) -> Option<&'static str> {
         "panicked",
         "traceback",
     ]) {
-        Some("#ff6378")
+        Some(if light { "#b62541" } else { "#ff6378" })
     } else if contains(&["warn", "warning", "starting", "waiting"]) {
-        Some("#ffd743")
+        Some(if light { "#875600" } else { "#ffd743" })
     } else if contains(&["ready", "listening", "started", "successfully"]) {
-        Some("#40e586")
+        Some(if light { "#087748" } else { "#40e586" })
     } else if contains(&["info"])
         || ["GET ", "POST ", "PUT ", "PATCH ", "DELETE "]
             .iter()
             .any(|verb| line.trim_start().starts_with(verb))
     {
-        Some("#55adff")
+        Some(if light { "#115eaa" } else { "#55adff" })
     } else {
         None
     }

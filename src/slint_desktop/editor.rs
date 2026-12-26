@@ -36,6 +36,7 @@ pub fn preview(value: &Value) -> EditorPreview {
         .as_array()
         .into_iter()
         .flatten()
+        .chain(value["alternatives"].as_array().into_iter().flatten())
         .filter_map(Value::as_str)
         .map(SharedString::from)
         .collect::<Vec<_>>();

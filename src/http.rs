@@ -226,6 +226,12 @@ fn dispatch(method: &str, path: &str, body: Value, state: &Shared) -> Result<Val
     let owner = body["owner"].as_str();
     match (method, path) {
         ("GET", "/api/ping") => Ok(json!({"app":"Portrove"})),
+        ("GET", "/api/expiring") => Ok(state.lock().unwrap().expiring(false)),
+        ("GET", "/api/expiring/details") => Ok(state.lock().unwrap().expiring(true)),
+        ("POST", "/api/tray-alerts") => {
+            let since = body["since"].as_u64().ok_or("Missing alert timestamp.")?;
+            Ok(state.lock().unwrap().tray_alerts(since))
+        }
         ("GET", "/api/status") => Ok(state.lock().unwrap().status()),
         ("GET", "/api/overview") => Ok(state.lock().unwrap().overview()),
         ("GET", "/api/review" | "/api/discover") => {
@@ -273,10 +279,18 @@ fn dispatch(method: &str, path: &str, body: Value, state: &Shared) -> Result<Val
             .unwrap()
             .schedule(id()?, body["minutes"].as_u64().unwrap_or(30)),
         ("GET", "/api/activity") => Ok(state.lock().unwrap().activity()),
-        ("POST", "/api/projects/import") => {
+        ("POST", "/api/projects/import" | "/api/projects/plan") => {
+            let planning = path == "/api/projects/plan";
             let path = crate::state::local_folder(std::path::Path::new(
                 body["path"].as_str().unwrap_or_default(),
             ))?;
+            if planning {
+                return Ok(project_setup::import_plan(&path));
+            }
+            if let Some(choices) = body.get("choices") {
+                let plan = project_setup::import_plan(&path);
+                return state.lock().unwrap().import_plan(path, &plan, choices);
+            }
             let preview = project_setup::inspect(&path.to_string_lossy())?;
             state.lock().unwrap().import_folder(path, &preview)
         }

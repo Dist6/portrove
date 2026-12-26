@@ -3,7 +3,7 @@ name: portrove
 description: Use the Portrove (portrove) MCP server on Windows to inspect, start, reuse and stop local development servers, or select an Android test emulator, when the user asks to use Portrove or test a registered project.
 ---
 
-Call portrove_status before starting anything. Match the current project by its full folder or worktree path, then use its registered alias. A name or port alone is not sufficient. If the connection is missing, offer Settings → AI assistants → Codex. If the folder is missing, use portrove_import with the absolute folder path only when the user has asked to register it. Otherwise suggest Add project. Do not silently fall back to starting an unmanaged duplicate.
+Call portrove_status before starting anything. Match the current project by its full folder or worktree path, then use its registered alias. A name or port alone is not sufficient. If the connection is missing, offer Settings → MCP → Codex. If the folder is missing, use portrove_import with the absolute folder path only when the user has asked to register it. Otherwise suggest Add project. Do not silently fall back to starting an unmanaged duplicate.
 
 For a local test:
 

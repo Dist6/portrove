@@ -8,8 +8,8 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 Copy-Item -LiteralPath $Binary -Destination (Join-Path $stage 'portrove.exe')
 Copy-Item -LiteralPath (Join-Path $root 'icons/portrove/portrove-white.ico') -Destination (Join-Path $stage 'Portrove.ico')
 $items=@(
-    'README.md','LICENSE','SECURITY.md','CONTRIBUTING.md','docs/README.es.md','docs/quick-panel.png',
-    'docs/workflow.svg','docs/mobile.svg','docs/maintaining.es.md',
+    'README.md','LICENSE','SECURITY.md','CONTRIBUTING.md','docs/README.es.md',
+    'docs/screenshots/projects-dark.png','docs/screenshots/projects-light.png','docs/screenshots/processes-dark.png','docs/screenshots/processes-light.png','docs/screenshots/versions.png',
     'icons/portrove/portrove-black-lockup.svg','icons/portrove/portrove-white-lockup.svg',
     'ui/fonts/OFL.txt','packaging/Install.ps1','packaging/Install.cmd',
     'integrations/install-codex.ps1','integrations/.agents/plugins/marketplace.json',

@@ -1,6 +1,7 @@
 mod actions;
 mod android;
 mod assets;
+mod checks;
 mod editor;
 mod platform;
 pub use platform::run_picker;
@@ -47,6 +48,10 @@ enum Selection {
 }
 
 enum Reply {
+    Alerts(u64),
+    External,
+    CodexSetup,
+    VersionScan(String),
     Tools(u64, String),
     Refresh(Refresh),
     AndroidRecommendation,
@@ -54,7 +59,7 @@ enum Reply {
     Detail(DetailKey),
     ProjectDetails(String),
     Logs(DetailKey, String),
-    Imported,
+    Imported { start: bool },
     Preview(String),
     Emulators,
     Icon(String),
@@ -79,6 +84,11 @@ struct WorkspacePreferences {
     startup_page: usize,
     last_page: usize,
     restore_page: bool,
+    light_theme: bool,
+    system_theme: bool,
+    alerts: bool,
+    alert_sound: bool,
+    disk_history: BTreeMap<String, Vec<(u64, u64)>>,
     compact_rows: bool,
     refresh_ms: u64,
     windows_processes: bool,
@@ -96,6 +106,11 @@ impl Default for WorkspacePreferences {
             startup_page: 0,
             last_page: 0,
             restore_page: false,
+            light_theme: false,
+            system_theme: false,
+            alerts: true,
+            alert_sound: true,
+            disk_history: BTreeMap::new(),
             compact_rows: false,
             refresh_ms: 2500,
             windows_processes: false,
@@ -121,6 +136,7 @@ impl WorkspacePreferences {
 }
 
 enum Confirmation {
+    RemoveCodex,
     Tool(String),
     Quit,
     Remove(String),
@@ -138,7 +154,11 @@ struct App {
     window: Option<Portrove>,
     window_state: Option<WindowState>,
     hidden: bool,
+    tray: Option<platform::Tray>,
+    warned: BTreeSet<String>,
+    alerts_since: u64,
     tool_id: u64,
+    import_review: Option<tools::ImportReview>,
     ignored_ports: BTreeSet<u16>,
     picker: Option<(Selection, platform::Picker)>,
     data: PathBuf,
@@ -160,7 +180,10 @@ struct App {
     pending_refresh: Option<Refresh>,
     pending_log: bool,
     last_refresh: Instant,
+    last_external: Option<Instant>,
+    external_pending: bool,
     last_log: Instant,
+    log_light: bool,
     detail: Option<(DetailKey, Value)>,
     project_details: Option<(String, Value)>,
     log: Option<(DetailKey, String, String)>,
@@ -170,6 +193,7 @@ struct App {
     confirm: Option<Confirmation>,
     stopping: bool,
     send: Sender<Job>,
+    results: Sender<(Reply, ResultValue)>,
     receive: Receiver<(Reply, ResultValue)>,
 }
 
@@ -192,6 +216,7 @@ impl App {
         let all_processes = workspace.windows_processes;
         let (send, requests) = mpsc::channel::<Job>();
         let (responses, receive) = mpsc::channel();
+        let results = responses.clone();
         std::thread::spawn(move || {
             let mut endpoint = None::<Endpoint>;
             while let Ok(job) = requests.recv() {
@@ -202,10 +227,15 @@ impl App {
             }
         });
         Self {
+            results,
             window: None,
             window_state: None,
             hidden: false,
+            tray: None,
+            warned: BTreeSet::new(),
+            alerts_since: 0,
             tool_id: 0,
+            import_review: None,
             ignored_ports: BTreeSet::new(),
             picker: None,
             preferences: platform::Preferences::load(&data),
@@ -227,7 +257,10 @@ impl App {
             pending_refresh: None,
             pending_log: false,
             last_refresh: Instant::now(),
+            last_external: None,
+            external_pending: false,
             last_log: Instant::now(),
+            log_light: false,
             detail: None,
             project_details: None,
             log: None,
@@ -310,6 +343,10 @@ impl App {
         }
         self.pending_refresh = Some(key);
         self.last_refresh = Instant::now();
+        if let Some(window) = &self.window {
+            let clients = crate::mcp::connected(&self.data);
+            window.set_mcp_clients(clients.join(", ").into());
+        }
         if !self.loaded
             && let Some(window) = &self.window
         {
@@ -408,6 +445,19 @@ impl App {
             }
         }
         self.take_responses();
+        if self.hidden
+            && !self.stopping
+            && self.workspace.alerts
+            && self.last_refresh.elapsed() >= Duration::from_secs(30)
+        {
+            self.last_refresh = Instant::now();
+            self.call(
+                Reply::Alerts(self.alerts_since),
+                "POST",
+                "/api/tray-alerts",
+                Some(serde_json::json!({"since": self.alerts_since})),
+            );
+        }
         if self.hidden || self.stopping {
             return;
         }
@@ -418,6 +468,19 @@ impl App {
         };
         if self.last_refresh.elapsed() >= interval {
             self.refresh();
+        }
+        if let Some(window) = &self.window {
+            if !window.get_show_external() {
+                self.last_external = None;
+            } else if !self.external_pending
+                && self
+                    .last_external
+                    .is_none_or(|at| at.elapsed() >= Duration::from_secs(15))
+            {
+                self.external_pending = true;
+                self.last_external = Some(Instant::now());
+                self.call(Reply::External, "GET", "/api/review", None);
+            }
         }
         if (self.log.is_some() || (self.page == Page::Projects && self.selected == "logs"))
             && self.last_log.elapsed() >= Duration::from_millis(900)
@@ -456,6 +519,74 @@ impl App {
 }
 
 fn set_callbacks(window: &Portrove, state: &State) {
+    use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+    let weak = Rc::downgrade(state);
+    let ui = window.as_weak();
+    window.window().on_winit_window_event(move |_, event| {
+        let Some(ui) = ui.upgrade() else {
+            return EventResult::Propagate;
+        };
+        match event {
+            WindowEvent::ThemeChanged(theme) => {
+                if let Some(state) = weak.upgrade()
+                    && state
+                        .try_borrow()
+                        .is_ok_and(|app| app.workspace.system_theme)
+                {
+                    ui.set_light_theme(*theme == slint::winit_030::winit::window::Theme::Light);
+                }
+            }
+            WindowEvent::HoveredFile(_) => ui.set_dragging_folder(ui.get_can_drop()),
+            WindowEvent::HoveredFileCancelled => ui.set_dragging_folder(false),
+            WindowEvent::DroppedFile(path) => {
+                ui.set_dragging_folder(false);
+                if ui.get_can_drop()
+                    && let Some(state) = weak.upgrade()
+                {
+                    let mut app = state.borrow_mut();
+                    if app.picker.is_none()
+                        && path.is_dir()
+                        && let Some(folder) = path.to_str()
+                    {
+                        app.tools(&format!("import:{folder}"));
+                    } else {
+                        app.notice("Drop a project folder, not a file.");
+                    }
+                }
+            }
+            _ => {}
+        }
+        EventResult::Propagate
+    });
+    let ui = window.as_weak();
+    window.on_resize_edge(move |index| {
+        use slint::winit_030::winit::window::ResizeDirection::*;
+        let directions = [
+            NorthWest, North, NorthEast, West, East, SouthWest, South, SouthEast,
+        ];
+        if let Some(ui) = ui.upgrade()
+            && let Some(dir) = directions.get(index as usize)
+        {
+            ui.window().with_winit_window(|native| {
+                if !native.is_maximized() {
+                    let _ = native.drag_resize_window(*dir);
+                }
+            });
+        }
+    });
+    let ui = window.as_weak();
+    window.on_frame_action(move |key| {
+        let Some(ui) = ui.upgrade() else { return };
+        ui.window().with_winit_window(|native| match key.as_str() {
+            "close" => platform::request_close(ui.window()),
+            "minimize" => native.set_minimized(true),
+            "maximize" => native.set_maximized(!native.is_maximized()),
+            "move" => {
+                let _ = native.drag_window();
+            }
+            _ => {}
+        });
+    });
     let weak = Rc::downgrade(state);
     window.on_navigate(move |index| {
         if let Some(state) = weak.upgrade()
@@ -556,6 +687,7 @@ fn set_callbacks(window: &Portrove, state: &State) {
             return CloseRequestResponse::KeepWindowShown;
         }
         app.hidden = true;
+        app.alerts_since = crate::activity::timestamp();
         if app.preferences.release_window_on_close {
             let weak = Rc::downgrade(&state);
             slint::Timer::single_shot(Duration::ZERO, move || {
@@ -570,6 +702,7 @@ fn set_callbacks(window: &Portrove, state: &State) {
                         app.project_details = None;
                         app.android = android::State::default();
                         app.loaded = false;
+                        app.last_external = None;
                         app.pending_refresh = None;
                         app.snapshot = Value::Null;
                         // Let the renderer finish dropping its window resources first.
@@ -588,6 +721,14 @@ fn set_callbacks(window: &Portrove, state: &State) {
     });
 }
 
+fn system_light(window: &Portrove) -> bool {
+    use slint::winit_030::{WinitWindowAccessor, winit::window::Theme};
+    window
+        .window()
+        .with_winit_window(|native| native.theme() == Some(Theme::Light))
+        .unwrap_or(false)
+}
+
 fn show(state: &State) -> Result<(), slint::PlatformError> {
     let mut app = state.borrow_mut();
     if app.stopping || app.picker.is_some() {
@@ -595,6 +736,7 @@ fn show(state: &State) -> Result<(), slint::PlatformError> {
     }
     if app.window.is_none() {
         let window = Portrove::new()?;
+        window.set_starting(app.window_state.is_none());
         window.set_version(env!("CARGO_PKG_VERSION").into());
         window.set_projects_query(app.project_query.as_str().into());
         window.set_project_scope(i32::from(app.workspace.running_only));
@@ -613,6 +755,9 @@ fn show(state: &State) -> Result<(), slint::PlatformError> {
     app.render();
     if let Some(window) = &app.window {
         window.show()?;
+        if app.workspace.system_theme {
+            window.set_light_theme(system_light(window));
+        }
         platform::foreground(window.window());
         window.invoke_focus_shortcuts();
     }
@@ -633,12 +778,19 @@ pub fn open(options: Options) -> io::Result<()> {
     let state = Rc::new(RefCell::new(App::new(options)));
     let opener = Rc::downgrade(&state);
     let quitter = Rc::downgrade(&state);
-    let _tray = instance.install(
-        move || {
-            if let Some(state) = opener.upgrade()
-                && let Err(error) = show(&state)
-            {
+    let tray = instance.install(
+        move |destination| {
+            let Some(state) = opener.upgrade() else {
+                return;
+            };
+            if let Err(error) = show(&state) {
                 state.borrow().notice(&error.to_string());
+            } else if let Some(page) = destination {
+                let mut app = state.borrow_mut();
+                if let Some(window) = &app.window {
+                    window.set_settings_open(false);
+                }
+                app.navigate(page);
             }
         },
         move || {
@@ -650,6 +802,7 @@ pub fn open(options: Options) -> io::Result<()> {
             }
         },
     )?;
+    state.borrow_mut().tray = Some(tray);
     show(&state).map_err(io::Error::other)?;
     let timer = slint::Timer::default();
     let ticking = Rc::downgrade(&state);

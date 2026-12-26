@@ -4811,13 +4811,14 @@ dependencies = [
 
 [[package]]
 name = "portrove"
-version = "0.1.1"
+version = "0.2.0-beta.1"
 dependencies = [
  "base64 0.23.1",
  "httparse",
  "jsonc-parser",
  "qrcode",
  "raw-window-handle",
+ "semver",
  "serde",
  "serde_json",
  "slint",
@@ -5756,6 +5757,7 @@ checksum = "1c513481458768be8e3521948c1d00d3b90b6a56df93790a77773c69cbda1a60"
 dependencies = [
  "const-field-offset",
  "i-slint-backend-selector",
+ "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
  "i-slint-core-macros",

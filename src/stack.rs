@@ -10,11 +10,37 @@ use yaml_rust2::YamlLoader;
 
 #[derive(Default, Serialize)]
 pub struct Stack {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    packages: Vec<NodePackage>,
     frontend: Vec<Technology>,
     backend: Vec<Technology>,
     databases: Vec<Technology>,
     runtime: Vec<Technology>,
     tooling: Vec<Technology>,
+}
+
+#[derive(Serialize)]
+struct NodePackage {
+    name: &'static str,
+    installed: Option<String>,
+    source: String,
+}
+
+// A dependency range is not evidence of an installed version. Look in
+// the package folder first, then in parent workspaces up to the project root.
+fn installed_version(root: &Path, dir: &Path, key: &str) -> Option<String> {
+    for parent in dir.ancestors().take_while(|path| path.starts_with(root)) {
+        let file = parent.join("node_modules").join(key).join("package.json");
+        if let Some(raw) = read_manifest(&file) {
+            let manifest: Value = serde_json::from_str(&raw).ok()?;
+            if manifest["name"] != key {
+                return None;
+            }
+            let version = manifest["version"].as_str()?;
+            return semver::Version::parse(version).ok().map(|v| v.to_string());
+        }
+    }
+    None
 }
 
 #[derive(Serialize)]
@@ -107,7 +133,7 @@ pub fn detect(root: &Path) -> Stack {
     stack
 }
 
-fn project_dirs(root: &Path) -> Vec<PathBuf> {
+pub(crate) fn project_dirs(root: &Path) -> Vec<PathBuf> {
     let mut dirs = vec![root.to_path_buf()];
     for name in [
         "frontend",
@@ -578,6 +604,20 @@ fn node_stack(root: &Path, dir: &Path, stack: &mut Stack, source: &impl Fn(&str)
             );
         }
     }
+    if !manifest["packageManager"].is_string() {
+        for (file, name) in [
+            ("pnpm-lock.yaml", "pnpm"),
+            ("yarn.lock", "Yarn"),
+            ("bun.lock", "Bun"),
+            ("bun.lockb", "Bun"),
+            ("package-lock.json", "npm"),
+            ("npm-shrinkwrap.json", "npm"),
+        ] {
+            if dir.join(file).is_file() {
+                add(&mut stack.tooling, name, None, &source(file));
+            }
+        }
+    }
     let catalogue = if dir.join("pnpm-workspace.yaml").is_file() {
         dir
     } else {
@@ -640,6 +680,13 @@ fn node_stack(root: &Path, dir: &Path, stack: &mut Stack, source: &impl Fn(&str)
     ] {
         for &(key, name) in rules {
             if let Some((version, declared_in)) = dependency(key) {
+                if stack.packages.len() < 128 {
+                    stack.packages.push(NodePackage {
+                        name: key,
+                        installed: installed_version(root, dir, key),
+                        source: from.clone(),
+                    });
+                }
                 add(
                     group,
                     name,

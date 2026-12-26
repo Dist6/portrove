@@ -1,6 +1,6 @@
 use super::{App, Confirmation, Page, Reply, ResultValue, ToolRow, slint_model, tables::byte_size};
 use crate::dashboard_model::{text, values};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::path::Path;
 
 fn row(title: impl AsRef<str>, note: impl AsRef<str>, button: &str, key: &str) -> ToolRow {
@@ -12,9 +12,140 @@ fn row(title: impl AsRef<str>, note: impl AsRef<str>, button: &str, key: &str) -
     }
 }
 
+pub(super) struct ImportReview {
+    plan: Value,
+    choices: std::collections::BTreeMap<String, String>,
+}
+
+fn options(folder: &Value) -> impl Iterator<Item = &Value> {
+    values(&folder["commands"]).chain(values(&folder["alternatives"]))
+}
+
+impl ImportReview {
+    fn new(plan: Value) -> Self {
+        let folders = &plan["folders"];
+        let root_has_options = options(&folders[0]).next().is_some();
+        let choices = values(folders)
+            .filter_map(|item| {
+                let path = text(&item["folder"]);
+                let [command] = item["commands"].as_array()?.as_slice() else {
+                    return None;
+                };
+                (path.is_empty() || !root_has_options)
+                    .then(|| (path.to_owned(), text(command).to_owned()))
+            })
+            .collect();
+        Self { plan, choices }
+    }
+
+    fn toggle(&mut self, key: &str) {
+        let Some((i, j)) = key
+            .split_once(':')
+            .and_then(|(i, j)| Some((i.parse::<usize>().ok()?, j.parse::<usize>().ok()?)))
+        else {
+            return;
+        };
+        let item = &self.plan["folders"][i];
+        let Some(command) = options(item).nth(j).and_then(Value::as_str) else {
+            return;
+        };
+        let path = text(&item["folder"]);
+        if self.choices.remove(path).as_deref() != Some(command) {
+            self.choices.insert(path.into(), command.into());
+        }
+    }
+}
+
+#[test]
+fn review_does_not_guess_between_commands_or_duplicate_a_root_launcher() {
+    let mut plan = json!({"folders":[
+        {"folder":"","commands":["npm run dev"]},
+        {"folder":"frontend","commands":["npm run dev"]},
+        {"folder":"api","commands":["npm run dev","npm run start"]},
+        {"folder":"other","commands":[],"alternatives":["npm run preview"]}
+    ]});
+    let root = ImportReview::new(plan.clone());
+    assert_eq!(root.choices.len(), 1);
+    assert_eq!(root.choices[""], "npm run dev");
+    plan["folders"][0]["commands"] = json!([]);
+    let mut review = ImportReview::new(plan);
+    assert_eq!(review.choices.len(), 1);
+    assert_eq!(review.choices["frontend"], "npm run dev");
+    review.toggle("2:0");
+    review.toggle("2:1");
+    assert_eq!(review.choices["api"], "npm run start");
+    review.toggle("2:1");
+    assert!(!review.choices.contains_key("api"));
+}
+
 impl App {
+    fn show_import(&self) {
+        let Some(review) = &self.import_review else {
+            return;
+        };
+        let plan = &review.plan;
+        let folders = &plan["folders"];
+        let name = text(&folders[0]["name"]);
+        let stack = ["frontend", "backend", "databases"]
+            .iter()
+            .flat_map(|key| values(&plan["stack"][*key]))
+            .filter_map(|tech| tech["name"].as_str())
+            .take(6)
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let mut rows = vec![];
+        let can_start = !review.choices.is_empty();
+        let mut count = 0;
+        for (i, item) in values(folders).enumerate() {
+            let path = text(&item["folder"]);
+            let title = if path.is_empty() {
+                "Start command"
+            } else {
+                path
+            };
+            for (j, cmd) in options(item).enumerate() {
+                let selected = review.choices.get(path).is_some_and(|c| c == text(cmd));
+                rows.push(row(
+                    title,
+                    text(cmd),
+                    if selected { "✓ Selected" } else { "Select" },
+                    &format!("pick-command:{i}:{j}"),
+                ));
+                count += 1;
+            }
+        }
+        if !stack.is_empty() {
+            rows.insert(0, row("Detected technologies", stack, "", ""));
+        }
+        let note = if count == 0 {
+            rows.push(row(
+                "No start command found",
+                "Use Set up on the project page to add a command later.",
+                "",
+                "",
+            ));
+            "You can add this folder now to explore its files and Git history."
+        } else if !can_start {
+            "Select a command to run this project, or just save the folder."
+        } else if count == 1 {
+            if let Some(command) = rows.last_mut() {
+                command.button = "".into();
+                command.key = "".into();
+            }
+            "Add only saves the project. Add & start runs the command below. Only run trusted code."
+        } else {
+            "Choose one command per folder. Add & start runs the selected commands."
+        };
+        self.sheet(&format!("Add {name}"), note, rows, false);
+        if let Some(w) = &self.window {
+            w.set_reviewing_import(true);
+            w.set_can_start_import(can_start);
+        }
+    }
+
     fn sheet(&self, title: &str, note: &str, rows: Vec<ToolRow>, back: bool) {
         if let Some(w) = &self.window {
+            w.set_reviewing_import(false);
             w.set_tools_qr(slint::Image::default());
             w.set_tools_title(title.into());
             w.set_tools_subtitle(note.into());
@@ -32,24 +163,31 @@ impl App {
         let (action, value) = key.split_once(':').unwrap_or((key, ""));
         let close = |app: &App| app.sheet("", "", vec![], false);
         match action {
-            "close" => close(self),
+            "close" => {
+                self.import_review = None;
+                close(self)
+            }
             "ignore" => {
                 if let Ok(port) = value.parse::<u16>() {
                     self.ignored_ports.insert(port);
                 }
-                self.tools("review");
+                self.tools("discover");
             }
             "reset-ignored" => {
                 self.ignored_ports.clear();
-                self.tools("review");
+                self.tools("discover");
             }
             "single" => {
                 close(self);
                 self.start(&alias)
             }
 
-            "back" => self.tools(if alias.is_empty() { "review" } else { "home" }),
-            "home" => self.show_home(),
+            "back" => close(self),
+            "timer" => {
+                if let Some(run) = self.project_run(&alias)["id"].as_str() {
+                    self.tools(&format!("schedule:{run}"));
+                }
+            }
             "address" => self.show_address(),
             "qr" => self.show_qr(value),
             "edit" => {
@@ -69,14 +207,28 @@ impl App {
                 self.navigate(Page::Ports)
             }
             "folder" => self.open_folder(Path::new(text(&project["path"]))),
-            "import" => {
+            "pick-command" => {
+                if let Some(review) = &mut self.import_review {
+                    review.toggle(value);
+                    self.show_import();
+                }
+            }
+            "save-import" | "start-import" => {
+                let Some(review) = self.import_review.take() else {
+                    return;
+                };
                 close(self);
+                if let Some(w) = &self.window {
+                    w.set_importing(true);
+                }
                 self.call(
-                    Reply::Imported,
+                    Reply::Imported {
+                        start: action == "start-import" && !review.choices.is_empty(),
+                    },
                     "POST",
                     "/api/projects/import",
-                    Some(json!({"path":value})),
-                )
+                    Some(json!({"path":review.plan["path"],"choices":review.choices})),
+                );
             }
             "inspect" => {
                 close(self);
@@ -171,6 +323,7 @@ impl App {
             }
             _ => {
                 let (route, body) = match action {
+                    "import" => ("/api/projects/plan".into(), Some(json!({"path":value}))),
                     "devices" => ("/api/android/profiles".into(), None),
                     "profile" => {
                         let Some((name, role)) = value.split_once(':') else {
@@ -185,7 +338,7 @@ impl App {
                         "/api/services/link".into(),
                         Some(json!({"alias":alias,"service":value,"add":action=="link"})),
                     ),
-                    "review" | "discover" => (format!("/api/{action}"), None),
+                    "discover" => (format!("/api/{action}"), None),
                     "diagnose" | "verify" => (
                         "/api/diagnose".into(),
                         Some(json!({"alias":alias,"verify":action=="verify"})),
@@ -230,6 +383,11 @@ impl App {
                 return;
             }
         };
+        if key.starts_with("import:") {
+            self.import_review = Some(ImportReview::new(data));
+            self.show_import();
+            return;
+        }
         let mut list = vec![];
         let mut add = |title: &str, note: &str, button: &str, key: &str| {
             list.push(row(title, note, button, key))
@@ -293,39 +451,15 @@ impl App {
                 self.sheet("Virtual devices","Testing is preferred. Primary is excluded from recommendations and project starts through MCP.",list,false);
                 return;
             }
-            "review" | "discover" => {
-                for r in values(&data["attention"]) {
-                    let id = text(&r["id"]);
-                    let note = format!(
-                        "{} · {} min · {}",
-                        text(&r["origin"]),
-                        r["age"].as_u64().unwrap_or(0) / 60,
-                        byte_size(r["ram"].as_u64())
-                    );
-                    add(text(&r["alias"]), &note, "Stop", &format!("stop:{id}"));
-                    if let Some(left) = r["expires_in"].as_u64() {
-                        add(
-                            "Temporary run",
-                            &format!("Stops in {} min", left.div_ceil(60)),
-                            "Keep",
-                            &format!("keep:{id}"),
-                        );
-                    }
-                }
-                if values(&data["attention"]).next().is_none() {
+            "discover" => {
+                if values(&data["external"]).next().is_none() {
                     add(
-                        "No runs need review",
-                        "Temporary runs and runs older than two hours appear here.",
+                        "No external apps found",
+                        "No other development ports were detected.",
                         "",
                         "",
                     );
                 }
-                add(
-                    "Started outside Portrove",
-                    "Look for project paths in local developer processes.",
-                    "Discover",
-                    "discover",
-                );
                 if !self.ignored_ports.is_empty() {
                     add(
                         "Hidden ports",
@@ -334,7 +468,9 @@ impl App {
                         "reset-ignored",
                     );
                 }
-                for p in values(&data["external"]) {
+                let mut candidates: Vec<_> = values(&data["external"]).collect();
+                candidates.sort_by_key(|p| !p["folder"].is_string());
+                for p in candidates {
                     if self
                         .ignored_ports
                         .contains(&(p["port"].as_u64().unwrap_or_default() as u16))
@@ -377,14 +513,25 @@ impl App {
                     }
                 }
                 (
-                    "Review",
-                    "Age alone does not mean idle. External apps are read-only. Memory is per process.",
+                    "Project folders",
+                    "Check the folder before adding it. Saving a project won’t start or stop any services. Unrecognized ports can be hidden.",
                 )
             }
             "diagnose" | "verify" => {
                 let problem = text(&data["title"]);
                 let help = text(&data["help"]);
-                add(problem, help, "Logs", "logs");
+                let missing_script = problem == "Startup script not found";
+                if missing_script {
+                    add(problem, help, "Edit command", "edit");
+                    add(
+                        "Run output",
+                        "Read the original error message.",
+                        "Logs",
+                        "logs",
+                    );
+                } else {
+                    add(problem, help, "Logs", "logs");
+                }
                 if let Some(pid) = data["holder"]["pid"].as_u64() {
                     add(
                         "Port in use",
@@ -401,12 +548,14 @@ impl App {
                         "verify",
                     )
                 }
-                add(
-                    "Startup settings",
-                    "Check the command, emulator or port.",
-                    "Edit",
-                    "edit",
-                );
+                if !missing_script {
+                    add(
+                        "Startup settings",
+                        "Check the command, emulator or port.",
+                        "Edit",
+                        "edit",
+                    );
+                }
                 let prompt = format!(
                     "Help diagnose my local project. {problem}. {help} Port: {}. Previous exit code: {}. Ask before changing files or stopping services.",
                     data["port"], data["exit_code"]
@@ -510,62 +659,7 @@ impl App {
             }
             _ => return,
         };
-        self.sheet(title, note, list, !matches!(key, "review" | "discover"))
-    }
-
-    fn show_home(&self) {
-        let alias = &self.project;
-        let project = self.project(alias);
-        let mut list = vec![
-            row(
-                "Check startup",
-                "Find conflicts and see what to try next.",
-                "Diagnose",
-                "diagnose",
-            ),
-            row(
-                "Services",
-                "Link registered apps and start them in order.",
-                "Manage",
-                "services",
-            ),
-            row(
-                "Requirements",
-                "Check packages, environment keys and subfolders.",
-                "Inspect",
-                "requirements",
-            ),
-            row(
-                "Storage",
-                "Measure dependencies, builds and caches.",
-                "Measure",
-                "storage",
-            ),
-            row(
-                "Local address",
-                format!("{alias}.localhost · Port, HTTPS and phone preview"),
-                "Manage",
-                "address",
-            ),
-            row(
-                "Refresh project",
-                "Read the stack and repository again.",
-                "Refresh",
-                "refresh",
-            ),
-        ];
-        if let Some(run_id) = self.project_run(alias)["id"].as_str() {
-            list.insert(
-                1,
-                row(
-                    "Stop in 30 minutes",
-                    "Set a timer for this run only.",
-                    "Schedule",
-                    &format!("schedule:{run_id}"),
-                ),
-            );
-        }
-        self.sheet(text(&project["name"]), "Project tools", list, false)
+        self.sheet(title, note, list, key != "discover")
     }
 
     fn show_address(&self) {
@@ -658,17 +752,19 @@ impl App {
         let project = self.project(alias);
         let linked = &project["services"];
         let mut rows = vec![];
-        if values(linked).next().is_some() {
+        let can_start = self.project_run(alias).is_null()
+            && (!text(&project["command"]).is_empty() || project["avd"].is_string());
+        if values(linked).any(|service| self.project_run(text(service)).is_null())
+            || (can_start && values(linked).next().is_some())
+        {
             rows.push(row(
-                "Start together",
-                "Existing runs stay independent. The main command starts last.",
+                "Start services together",
+                "Reuses any services that are already running.",
                 "Start all",
                 "ask-start",
             ));
         }
-        if self.project_run(alias).is_null()
-            && (!text(&project["command"]).is_empty() || project["avd"].is_string())
-        {
+        if can_start {
             rows.push(row(
                 "Run only this project",
                 text(&project["command"]),
@@ -685,20 +781,54 @@ impl App {
             if let Some(batch) = r["batch"].as_str()
                 && batches.insert(batch)
             {
-                let names = values(&self.overview()["runs"])
+                let names: Vec<_> = values(&self.overview()["runs"])
                     .filter(|r| r["batch"] == batch)
-                    .map(|r| text(&r["alias"]))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                rows.push(row(
-                    "Running together",
-                    names,
-                    "Stop group",
-                    &format!("ask-stop:{batch}"),
-                ));
+                    .map(|r| text(&self.project(text(&r["alias"]))["name"]))
+                    .collect();
+                if names.len() > 1 {
+                    rows.push(row(
+                        "Started together",
+                        names.join(", "),
+                        "Stop group",
+                        &format!("ask-stop:{batch}"),
+                    ));
+                }
             }
             let p = self.project(name);
-            if name != alias {
+            if !r.is_null() {
+                let timing = super::view::stop_time(r);
+                let state = if timing.is_empty() {
+                    "Running"
+                } else {
+                    &timing
+                };
+                let port = r["port"]
+                    .as_u64()
+                    .map(|n| format!("  ·  :{n}"))
+                    .unwrap_or_default();
+                let (button, key) = if name == alias {
+                    ("Stop", format!("stop:{}", text(&r["id"])))
+                } else {
+                    ("Details", format!("inspect:{name}"))
+                };
+                rows.push(row(
+                    text(&p["name"]),
+                    format!("{state}  ·  {}{port}", super::view::run_source(r)),
+                    button,
+                    &key,
+                ));
+            } else if p["parent"] == alias.as_str() {
+                rows.push(row(
+                    text(&p["name"]),
+                    format!("Stopped  ·  {}", text(&p["command"])),
+                    "Details",
+                    &format!("inspect:{name}"),
+                ));
+            }
+        }
+        for name in values(linked).map(text) {
+            let p = self.project(name);
+            if p["parent"] != alias.as_str() {
                 rows.push(row(
                     text(&p["name"]),
                     text(&p["command"]),
@@ -765,7 +895,7 @@ impl App {
         ));
         self.sheet(
             "Services",
-            "Link projects in launch order. Start order does not guarantee readiness.",
+            "See who started each service. Services already running stay independent.",
             rows,
             true,
         )

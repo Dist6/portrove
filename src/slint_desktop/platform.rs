@@ -1,4 +1,4 @@
-use super::PortroveTray;
+use super::{Page, PortroveTray};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -113,13 +113,13 @@ impl Instance {
 
     pub fn install(
         self,
-        on_open: impl Fn() + 'static,
+        on_open: impl Fn(Option<Page>) + 'static,
         on_quit: impl Fn() + 'static,
     ) -> io::Result<Tray> {
         let open: ReopenAction = Rc::new(on_open);
         let tray = PortroveTray::new().map_err(io::Error::other)?;
         let menu_open = open.clone();
-        tray.on_open(move || menu_open());
+        tray.on_open(move || menu_open(None));
         tray.on_quit(on_quit);
         tray.show().map_err(io::Error::other)?;
         let reopen = ReopenWindow::new(&self.class_name, open)?;
@@ -137,7 +137,178 @@ pub struct Tray {
     _instance: Instance,
 }
 
-type ReopenAction = Rc<dyn Fn()>;
+const ALERT: u32 = WM_APP + 9;
+const RIPPLE: u32 = WM_APP + 10;
+const SILENT_FAILURE: u32 = WM_APP + 11;
+const DROP: u32 = WM_APP + 12;
+
+fn play_alert(failure: bool) {
+    use windows_sys::Win32::Media::Audio::*;
+    let sound: &[u8] = if failure {
+        include_bytes!("drop.wav")
+    } else {
+        include_bytes!("ripple.wav")
+    };
+    // The asynchronous player needs the WAV buffer for the entire playback.
+    let ok = unsafe {
+        PlaySoundW(
+            sound.as_ptr().cast(),
+            null_mut(),
+            SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_SYSTEM,
+        )
+    };
+    trace_alert(if ok != 0 {
+        if failure {
+            "playing Drop"
+        } else {
+            "playing Ripple"
+        }
+    } else {
+        "audio unavailable"
+    });
+}
+
+fn short_name(name: &str) -> String {
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut short = String::new();
+    for ch in name.chars().filter(|ch| !ch.is_control()) {
+        if short.encode_utf16().count() + ch.len_utf16() > 28 {
+            short.push('…');
+            break;
+        }
+        short.push(ch);
+    }
+    short
+}
+
+fn reminder(name: &str, count: usize, seconds: u64) -> (String, String) {
+    let short = short_name(name);
+    let when = match seconds {
+        0..=15 => "in a few seconds",
+        16..=59 => "in less than a minute",
+        60..=89 => "in about a minute",
+        _ => "in about 2 minutes",
+    };
+    if count > 1 {
+        (
+            format!("{count} apps are about to stop"),
+            format!("{short} stops {when}. Open Portrove to choose which apps to keep running."),
+        )
+    } else {
+        (
+            format!("{short} will stop {when}"),
+            "Still working? Open Portrove and select Keep to leave it running.".into(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod reminder_tests {
+    use super::reminder;
+
+    #[test]
+    fn fits_windows_notification_buffers() {
+        for count in [1, 4] {
+            for seconds in [5, 40, 75, 120] {
+                let (title, body) = reminder(&"🌿".repeat(80), count, seconds);
+                assert!(title.encode_utf16().count() < 64);
+                assert!(body.encode_utf16().count() < 256);
+            }
+        }
+        assert_eq!(
+            reminder("Café Atlas", 1, 110).0,
+            "Café Atlas will stop in about 2 minutes"
+        );
+    }
+}
+
+fn trace_alert(event: &str) {
+    if std::env::var_os("PORTROVE_TRACE_ALERTS").is_some() {
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "Portrove alert {event}");
+    }
+}
+
+impl Tray {
+    pub fn warn_expiring(&self, name: &str, count: usize, seconds: u64, sound: bool) {
+        self.notify(
+            reminder(name, count, seconds),
+            if sound { RIPPLE } else { ALERT },
+        );
+    }
+    pub fn warn_failed(&self, name: &str, count: usize, sound: bool) {
+        let title = if count > 1 {
+            format!("{count} apps failed")
+        } else {
+            format!("{} failed", short_name(name))
+        };
+        self.notify(
+            (
+                title,
+                "Open Activity to review the logs and see what went wrong.".into(),
+            ),
+            if sound { DROP } else { SILENT_FAILURE },
+        );
+    }
+    fn notify(&self, (title, body): (String, String), callback: u32) {
+        use windows_sys::Win32::UI::Shell::*;
+        let mut notification = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self._reopen.window,
+            uID: 1,
+            uFlags: NIF_ICON | NIF_MESSAGE,
+            uCallbackMessage: callback,
+            dwInfoFlags: NIIF_NOSOUND
+                | if matches!(callback, SILENT_FAILURE | DROP) {
+                    NIIF_ERROR
+                } else {
+                    NIIF_USER | NIIF_LARGE_ICON
+                },
+            ..Default::default()
+        };
+
+        for (target, label) in [
+            (&mut notification.szInfoTitle[..], title),
+            (&mut notification.szInfo[..], body),
+        ] {
+            for (unit, ch) in target.iter_mut().zip(label.encode_utf16()) {
+                *unit = ch;
+            }
+        }
+        // Shared resource, owned by Windows. The notification icon lives only for this alert.
+        unsafe {
+            notification.hIcon = LoadIconW(GetModuleHandleW(null()), 1usize as _);
+            if notification.hIcon.is_null() {
+                notification.hIcon = LoadIconW(null_mut(), IDI_INFORMATION);
+            }
+            // Register the callback before asking the shell to display the balloon.
+            Shell_NotifyIconW(NIM_ADD, &notification);
+            notification.hBalloonIcon = notification.hIcon;
+            notification.uFlags = NIF_INFO | NIF_MESSAGE;
+            if Shell_NotifyIconW(NIM_MODIFY, &notification) == 0 {
+                trace_alert("rejected");
+                clear_alert(notification.hWnd);
+            } else {
+                trace_alert("submitted");
+            }
+        }
+    }
+}
+
+fn clear_alert(window: HWND) {
+    use windows_sys::Win32::UI::Shell::*;
+    let notification = NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: window,
+        uID: 1,
+        ..Default::default()
+    };
+    unsafe {
+        Shell_NotifyIconW(NIM_DELETE, &notification);
+    }
+}
+
+type ReopenAction = Rc<dyn Fn(Option<Page>)>;
 
 struct ReopenWindow {
     window: HWND,
@@ -198,6 +369,7 @@ impl ReopenWindow {
 impl Drop for ReopenWindow {
     fn drop(&mut self) {
         unsafe {
+            clear_alert(self.window);
             DestroyWindow(self.window);
             UnregisterClassW(self.class_name.as_ptr(), GetModuleHandleW(null()));
         }
@@ -210,12 +382,38 @@ unsafe extern "system" fn reopen_procedure(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if message == REOPEN {
+    use windows_sys::Win32::UI::Shell::{
+        NIN_BALLOONHIDE, NIN_BALLOONSHOW, NIN_BALLOONTIMEOUT, NIN_BALLOONUSERCLICK,
+    };
+    let failure = matches!(message, SILENT_FAILURE | DROP);
+    let alert = failure || matches!(message, ALERT | RIPPLE);
+    if alert && lparam as u32 == NIN_BALLOONSHOW {
+        trace_alert("shown");
+        if matches!(message, RIPPLE | DROP) {
+            play_alert(failure);
+        }
+    }
+    if alert
+        && matches!(
+            lparam as u32,
+            NIN_BALLOONHIDE | NIN_BALLOONTIMEOUT | NIN_BALLOONUSERCLICK | WM_LBUTTONUP
+        )
+    {
+        clear_alert(window);
+    }
+    if message == REOPEN || (alert && matches!(lparam as u32, NIN_BALLOONUSERCLICK | WM_LBUTTONUP))
+    {
         let context = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *const ReopenAction;
         if let Some(action) = unsafe { context.as_ref() } {
             let action = action.clone();
             // Let Winit finish dispatching the Windows message before rebuilding a Slint window.
-            slint::Timer::single_shot(Duration::ZERO, move || action());
+            slint::Timer::single_shot(Duration::ZERO, move || {
+                action(alert.then_some(if failure {
+                    Page::Activity
+                } else {
+                    Page::Processes
+                }))
+            });
         }
         return 0;
     }
@@ -238,9 +436,29 @@ fn hwnd(window: &slint::Window) -> Option<HWND> {
     }
 }
 
+pub fn request_close(window: &slint::Window) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    if let Some(handle) = hwnd(window) {
+        unsafe {
+            PostMessageW(handle, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
 pub fn foreground(window: &slint::Window) {
     if let Some(window) = hwnd(window) {
         unsafe {
+            use windows_sys::Win32::Graphics::Dwm::{
+                DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+            };
+            // Windows 11 ignores this preference for maximized windows.
+            let corner = DWMWCP_ROUND;
+            let _ = DwmSetWindowAttribute(
+                window,
+                DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                (&corner as *const i32).cast(),
+                std::mem::size_of_val(&corner) as u32,
+            );
             if IsIconic(window) != 0 {
                 ShowWindow(window, SW_RESTORE);
             }

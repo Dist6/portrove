@@ -27,12 +27,15 @@ pub struct Project {
     pub avd: Option<String>,
     #[serde(default)]
     pub services: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
 }
 
 #[derive(Deserialize)]
 pub struct Start {
     pub alias: String,
     pub owner: Option<String>,
+    pub bridge_pid: Option<u32>,
     pub origin: Option<String>,
     pub minutes: Option<u64>,
 }
@@ -42,6 +45,7 @@ struct Run {
     alias: String,
     origin: String,
     owner: Option<String>,
+    bridge: Option<windows::ProcessWatch>,
     batch: Option<String>,
     avd: Option<String>,
     job: Job,
@@ -146,6 +150,7 @@ impl Run {
         json!({
             "id": self.id, "alias": self.alias, "origin": self.origin,
             "avd":self.avd,"age": age,"batch":self.batch, "temporary": self.expires.is_some(),
+            "stops_on_disconnect": self.bridge.is_some(),
             "expires_in": self.expires.map(|at| at.saturating_duration_since(now).as_secs()),
             "lan_ipv4":backend.is_some_and(|r|r.ip.is_ipv4()&&r.ip.is_unspecified()),
             "requested_port": self.port, "port": backend.map(|r| r.port), "ports": ports, "pids": pids,
@@ -197,11 +202,22 @@ impl State {
         if let Some(existing) = self.projects.iter().find(|p| p.path == path) {
             return Ok(json!({"project": existing, "added": false}));
         }
-        let mut name = preview["name"]
-            .as_str()
-            .unwrap_or_default()
-            .trim()
-            .to_owned();
+        let command = match preview["commands"].as_array().map(Vec::as_slice) {
+            Some([only]) => only.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        };
+        let project = Self::new_project(
+            &self.projects,
+            path,
+            preview["name"].as_str().unwrap_or_default(),
+            command,
+        );
+        let project = self.save_project(project, None)?;
+        Ok(json!({"project":project,"added":true}))
+    }
+
+    fn new_project(existing: &[Project], path: PathBuf, title: &str, command: String) -> Project {
+        let mut name = title.trim().to_owned();
         while name.len() > 120 {
             name.pop();
         }
@@ -214,29 +230,89 @@ impl State {
         }
         let mut alias = base.clone();
         for index in 2.. {
-            if !self.projects.iter().any(|p| p.alias == alias) {
+            if !existing.iter().any(|p| p.alias == alias) {
                 break;
             }
             let suffix = format!("-{index}");
             alias = format!("{}{}", &base[..base.len().min(60 - suffix.len())], suffix);
         }
-        let command = match preview["commands"].as_array().map(Vec::as_slice) {
-            Some([only]) => only.as_str().unwrap_or_default().to_owned(),
-            _ => String::new(),
-        };
-        let project = self.save_project(
-            Project {
-                name,
-                alias,
-                path,
-                command,
-                port: None,
-                avd: None,
-                services: vec![],
-            },
-            None,
-        )?;
-        Ok(json!({"project":project,"added":true}))
+        Project {
+            name,
+            alias,
+            path,
+            command,
+            port: None,
+            avd: None,
+            services: vec![],
+            parent: None,
+        }
+    }
+
+    pub fn import_plan(
+        &mut self,
+        path: PathBuf,
+        plan: &Value,
+        choices: &Value,
+    ) -> Result<Value, String> {
+        if let Some(existing) = self.projects.iter().find(|p| p.path == path) {
+            return Ok(json!({"project":existing,"added":false}));
+        }
+        let folders = plan["folders"].as_array().ok_or("Missing folder list")?;
+        let mut selected = choices.as_object().ok_or("Invalid selection")?.clone();
+        let mut next = self.projects.clone();
+        let mut main = Self::new_project(
+            &next,
+            path.clone(),
+            folders[0]["name"].as_str().unwrap_or_default(),
+            String::new(),
+        );
+        let index = next.len();
+        next.push(main.clone());
+        for item in folders {
+            let relative = item["folder"].as_str().ok_or("Invalid folder")?;
+            let Some(choice) = selected.remove(relative) else {
+                continue;
+            };
+            let command = choice.as_str().ok_or("Invalid command")?;
+            if !["commands", "alternatives"].iter().any(|k| {
+                item[*k]
+                    .as_array()
+                    .is_some_and(|options| options.contains(&choice))
+            }) {
+                return Err(
+                    "The project changed. Choose the folder again to review its commands.".into(),
+                );
+            }
+            if relative.is_empty() {
+                main.command = command.to_owned();
+                continue;
+            }
+            let folder = local_folder(&path.join(relative))?;
+            if !folder.starts_with(&path) || folder == path {
+                return Err("Service must be inside this project.".into());
+            }
+            if next.iter().any(|p| p.path == folder) {
+                return Err(format!(
+                    "{relative} is already saved. Skip it here and link it under Services."
+                ));
+            }
+            let mut service = Self::new_project(
+                &next,
+                folder,
+                &format!("{} {relative}", main.alias),
+                command.to_owned(),
+            );
+            service.name = relative.chars().take(30).collect();
+            service.parent = Some(main.alias.clone());
+            main.services.push(service.alias.clone());
+            next.push(service);
+        }
+        if !selected.is_empty() {
+            return Err("Folder list changed. Choose the project again.".into());
+        }
+        next[index] = main.clone();
+        self.persist(next)?;
+        Ok(json!({"project":main,"added":true}))
     }
 
     pub fn save_project(
@@ -291,7 +367,11 @@ impl State {
         if let Some(old) = replacing {
             let index = next.iter().position(|p| p.alias == old).unwrap();
             project.services = next[index].services.clone();
+            project.parent = next[index].parent.clone();
             for other in &mut next {
+                if other.parent.as_deref() == Some(old) {
+                    other.parent = Some(project.alias.clone());
+                }
                 for link in &mut other.services {
                     if link == old {
                         link.clone_from(&project.alias);
@@ -301,6 +381,7 @@ impl State {
             next[index] = project.clone();
         } else {
             project.services.clear();
+            project.parent = None;
             next.push(project.clone());
         }
         self.persist(next)?;
@@ -319,6 +400,9 @@ impl State {
                 .cloned()
                 .map(|mut p| {
                     p.services.retain(|a| a != alias);
+                    if p.parent.as_deref() == Some(alias) {
+                        p.parent = None;
+                    }
                     p
                 })
                 .collect(),
@@ -340,6 +424,13 @@ impl State {
             main.services.push(service.to_owned());
         }
         let links = json!(main.services);
+        if !add
+            && let Some(child) = next
+                .iter_mut()
+                .find(|p| p.alias == service && p.parent.as_deref() == Some(alias))
+        {
+            child.parent = None;
+        }
         self.persist(next)?;
         Ok(links)
     }
@@ -378,6 +469,7 @@ impl State {
             match self.start(Start {
                 alias: alias.clone(),
                 owner: input.owner.clone(),
+                bridge_pid: input.bridge_pid,
                 origin: input.origin.clone(),
                 minutes: input.minutes,
             }) {
@@ -441,18 +533,30 @@ impl State {
         self.runs.retain(|run| {
             let exited = run.job.pids().is_ok_and(|pids| pids.is_empty());
             let expired = run.expired(now);
-            if exited || expired {
-                let code = if expired { None } else { run.exit_code() };
-                let outcome = if expired {
-                    "Expired"
-                } else if code.is_some_and(|code| code != 0) {
-                    "Failed"
-                } else {
-                    "Exited"
-                };
-                finished.push((run.id.clone(), outcome, code));
+            // Some clients terminate the MCP bridge before it can send cleanup.
+            let disconnected = run
+                .bridge
+                .as_ref()
+                .is_some_and(windows::ProcessWatch::exited);
+            if !exited && !expired && !disconnected {
+                return true;
             }
-            !expired && !exited
+            let code = if expired || disconnected {
+                None
+            } else {
+                run.exit_code()
+            };
+            let outcome = if disconnected {
+                "Agent disconnected"
+            } else if expired {
+                "Expired"
+            } else if code.is_some_and(|code| code != 0) {
+                "Failed"
+            } else {
+                "Exited"
+            };
+            finished.push((run.id.clone(), outcome, code));
+            false
         });
         self.activity.finish(finished);
     }
@@ -468,6 +572,41 @@ impl State {
                 .drain(..)
                 .map(|run| (run.id, "Portrove quit", None)),
         );
+    }
+
+    // Tray polling must not sample CPU, RAM or TCP listeners.
+    pub fn tray_alerts(&self, since: u64) -> Value {
+        let now = crate::activity::timestamp();
+        json!({
+            "checked": now,
+            "failures": self.activity.failures_since(since.max(now.saturating_sub(60_000))),
+            "due": self.expiring(true)
+        })
+    }
+
+    pub fn expiring(&self, details: bool) -> Value {
+        let now = Instant::now();
+        Value::Array(
+            self.runs
+                .iter()
+                .filter_map(|run| {
+                    let remaining = run.expires?.checked_duration_since(now)?;
+                    if remaining > Duration::from_secs(120) {
+                        return None;
+                    }
+                    if !details {
+                        return Some(json!(run.id));
+                    }
+                    let name = self
+                        .projects
+                        .iter()
+                        .find(|p| p.alias == run.alias)
+                        .map(|p| &p.name)
+                        .unwrap_or(&run.alias);
+                    Some(json!({"id":run.id,"name":name,"seconds":remaining.as_secs()}))
+                })
+                .collect(),
+        )
     }
 
     pub fn status(&mut self) -> Value {
@@ -524,6 +663,7 @@ impl State {
             path: self.data.clone(),
             command: String::new(),
             avd: Some(name.into()),
+            parent: None,
             services: vec![],
             port: None,
         };
@@ -531,6 +671,7 @@ impl State {
             Start {
                 alias,
                 owner: None,
+                bridge_pid: None,
                 origin: Some("Android".into()),
                 minutes: None,
             },
@@ -539,6 +680,13 @@ impl State {
     }
 
     fn launch(&mut self, input: Start, project: Project) -> Result<Value, String> {
+        let bridge = match (input.owner.as_ref(), input.minutes, input.bridge_pid) {
+            (Some(_), Some(_), Some(pid)) => Some(
+                windows::ProcessWatch::open(pid)
+                    .map_err(|e| format!("Could not watch the MCP connection: {e}"))?,
+            ),
+            _ => None,
+        };
         if let Some(name) = project.avd.as_deref() {
             if self.runs.iter().any(|r| r.avd.as_deref() == Some(name)) {
                 return Err(format!("{name} is already running in Portrove."));
@@ -675,6 +823,7 @@ impl State {
             alias: project.alias,
             origin,
             owner: input.owner,
+            bridge,
             job,
             batch: None,
             avd: project.avd,
@@ -729,6 +878,7 @@ impl State {
             .find(|run| run.id == id)
             .ok_or("This run has already ended.")?;
         run.expires = None;
+        run.bridge = None;
         Ok(json!({ "id": id, "temporary": false }))
     }
 

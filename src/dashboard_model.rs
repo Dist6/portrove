@@ -522,7 +522,7 @@ pub fn integration(client: &str, data: &std::path::Path) -> String {
     };
     let config = integration_config(client, data);
     format!(
-        "Connect my local Portrove (portrove.exe) installation to {label} on this Windows PC as a stdio MCP server. Use the exact executable and arguments below, preserve existing servers and settings, and verify that portrove_status is available. Keep current project runs as they are.\n\n{config}"
+        "Add Portrove to {label} as a local stdio MCP server on Windows. Use the settings below. Keep my other servers and active projects unchanged.\n\nVerify the connection with portrove_status and tell me which projects are running.\n\n{config}"
     )
 }
 

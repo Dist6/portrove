@@ -23,6 +23,11 @@ fn failure(log: &str) -> (&'static str, &'static str) {
     let lower = log.to_ascii_lowercase();
     for (patterns, title, help) in [
         (
+            &["missing script:", "err_pnpm_no_script", "script not found"][..],
+            "Startup script not found",
+            "Choose a script listed in this folder’s package.json.",
+        ),
+        (
             &["eaddrinuse", "address already in use"][..],
             "Port already in use",
             "Check the Ports tab before changing the project port.",
@@ -423,6 +428,10 @@ mod tests {
             "Port already in use"
         );
         assert_eq!(failure("Cannot find module 'vite'").0, "Missing dependency");
+        assert_eq!(
+            failure("npm error Missing script: \"dev\"").0,
+            "Startup script not found"
+        );
     }
     #[test]
     fn names_only() {

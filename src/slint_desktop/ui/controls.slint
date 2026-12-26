@@ -1,15 +1,21 @@
 export global Palette {
-    out property <color> canvas: #171717;
-    out property <color> chrome: #181818;
-    out property <color> surface: #1b1b1b;
-    out property <color> selected: #252525;
-    out property <color> line: #2b2b2b;
-    out property <color> border: #3a3a3a;
-    out property <color> text: #fcfcfc;
-    out property <color> secondary: #dedede;
-    out property <color> muted: #aaaaaa;
-    out property <color> green: #40e586;
-    out property <color> orange: #ffad68;
+    in-out property <bool> light;
+    out property <color> canvas: light ? #fafafa : #171717;
+    out property <color> chrome: light ? #fafafa : #171717;
+    out property <color> surface: light ? #ffffff : #202020;
+    out property <color> selected: light ? #e6e6e6 : #343434;
+    out property <color> line: light ? #e2e2e2 : #303030;
+    out property <color> border: light ? #cdcdcd : #464646;
+    out property <color> text: light ? #191919 : #f6f6f6;
+    out property <color> secondary: light ? #414141 : #d6d6d6;
+    out property <color> muted: light ? #606060 : #ababab;
+    out property <color> warning: light ? #946200 : #f5c451;
+    out property <color> green: light ? #087748 : #4edf9a;
+    out property <color> accent: light ? #252525 : #eeeeee;
+    out property <color> danger: light ? #b62541 : #ff7186;
+    out property <color> input: light ? #ffffff : #131313;
+    out property <color> selection: light ? #d6d6d6 : #505050;
+    out property <color> hover: light ? #eeeeee : #292929;
 }
 
 export component Label inherits Text {
@@ -31,11 +37,14 @@ export component Control inherits Rectangle {
     in property <image> glyph;
     in property <bool> has-glyph: false;
     in property <bool> primary: false;
+    in property <bool> centered: true;
     in property <bool> quiet: false;
     in property <bool> icon-only: false;
+    in property <bool> stacked;
     in property <bool> selected: false;
     in property <bool> enabled: true;
     in property <color> tint: root.primary ? Palette.canvas : Palette.text;
+    in property <length> icon-size: 15px;
     in property <length> side-padding: 10px;
     in property <length> label-size: 15px;
     callback clicked();
@@ -43,8 +52,8 @@ export component Control inherits Rectangle {
     height: 34px;
     border-radius: 7px;
     border-width: 1px;
-    border-color: focus.has-focus || root.selected ? Palette.orange : root.primary ? Palette.text : root.quiet ? transparent : Palette.border;
-    background: root.primary ? (hit.has-hover ? #e6e6e6 : Palette.text)
+    border-color: focus.has-focus && !hit.pressed ? Palette.accent : root.primary ? Palette.text : root.quiet ? transparent : Palette.border;
+    background: root.primary ? (hit.has-hover ? Palette.secondary : Palette.text)
         : hit.has-hover || root.selected ? Palette.selected : root.quiet ? transparent : Palette.surface;
     opacity: root.enabled ? 1 : 0.55;
     accessible-role: button;
@@ -55,10 +64,16 @@ export component Control inherits Rectangle {
     if root.icon-only: Glyph {
         source: root.glyph; tint: root.tint; width: 16px; height: 16px;
     }
-    if !root.icon-only: HorizontalLayout {
+    if root.stacked: VerticalLayout {
+        alignment: center; spacing: 4px;
+        Glyph { width: 17px; height: 17px; x: (root.width - self.width) / 2; source: root.glyph; tint: root.selected ? Palette.text : Palette.muted; }
+        Label { text: root.label; font-size: 12px; horizontal-alignment: center; color: root.selected ? Palette.text : Palette.secondary; }
+    }
+    if !root.icon-only && !root.stacked: HorizontalLayout {
         padding-left: root.side-padding; padding-right: root.side-padding;
+        alignment: root.centered ? center : start;
         spacing: 6px;
-        if root.has-glyph: Glyph { source: root.glyph; tint: root.tint; width: 15px; height: 15px; y: 9px; }
+        if root.has-glyph: Glyph { source: root.glyph; tint: root.tint; width: root.icon-size; height: root.icon-size; y: (root.height - self.height) / 2; }
         Label { text: root.label; color: root.tint; font-size: root.label-size; font-weight: 500; }
     }
     focus := FocusScope {
@@ -67,7 +82,7 @@ export component Control inherits Rectangle {
         hit := TouchArea {
             enabled: root.enabled;
             mouse-cursor: pointer;
-            clicked => { focus.focus(); root.clicked(); }
+            clicked => { root.clicked(); }
         }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
@@ -89,8 +104,8 @@ export component Field inherits Rectangle {
 
     height: 34px;
     border-width: 1px;
-    border-color: input.has-focus ? Palette.orange : #424242;
-    border-radius: 8px; background: #121212;
+    border-color: input.has-focus ? Palette.accent : Palette.border;
+    border-radius: 8px; background: Palette.input;
 
     if root.has-glyph: Glyph { x: 12px; y: 9px; width: 16px; height: 16px; source: root.glyph; }
     if root.text == "": Label {
@@ -109,7 +124,7 @@ export component Field inherits Rectangle {
         font-family: "Geist";
         font-size: 13px;
         color: Palette.text;
-        selection-background-color: #84541f;
+        selection-background-color: Palette.selection;
         selection-foreground-color: Palette.text;
         accessible-label: root.hint;
         edited => { root.edited(); }

@@ -91,6 +91,20 @@ fn inheritable(file: &File) -> io::Result<OwnedHandle> {
 
 pub struct Job(OwnedHandle);
 
+// Hold the original process object even if Windows later reuses its PID.
+// SYNCHRONIZE only lets us observe exit, never modify or stop the bridge.
+pub struct ProcessWatch(OwnedHandle);
+
+impl ProcessWatch {
+    pub fn open(pid: u32) -> io::Result<Self> {
+        handle(unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) }).map(Self)
+    }
+
+    pub fn exited(&self) -> bool {
+        unsafe { WaitForSingleObject(self.0.as_raw_handle(), 0) == WAIT_OBJECT_0 }
+    }
+}
+
 pub struct ChildProcess(OwnedHandle);
 
 impl ChildProcess {
@@ -182,7 +196,7 @@ impl Job {
             let mut command = wide(command);
             let app = wide(program);
             let directory = wide(cwd);
-            let env = environment(overrides);
+            let env = environment(overrides, program.ends_with("cmd.exe"));
             let ok = unsafe {
                 CreateProcessW(
                     app.as_ptr(),
@@ -262,7 +276,21 @@ impl Job {
     }
 }
 
-fn environment(overrides: &[(&str, String)]) -> Vec<u16> {
+// cmd.exe drops inherited variables longer than 8191 characters. Stale
+// toolchain directories can push PATH over that limit on developer machines.
+fn command_path(path: OsString) -> OsString {
+    if path.encode_wide().count() <= 8191 {
+        return path;
+    }
+    let dirs = std::env::split_paths(&path).filter(|dir| {
+        !dir.is_absolute()
+            || dir.to_string_lossy().starts_with(r"\\")
+            || !matches!(dir.try_exists(), Ok(false))
+    });
+    std::env::join_paths(dirs).unwrap_or(path)
+}
+
+fn environment(overrides: &[(&str, String)], for_cmd: bool) -> Vec<u16> {
     let mut entries: Vec<_> = std::env::vars_os()
         .filter(|(key, _)| {
             !overrides
@@ -277,7 +305,10 @@ fn environment(overrides: &[(&str, String)]) -> Vec<u16> {
     );
     entries.sort_by_cached_key(|(key, _)| key.to_string_lossy().to_uppercase());
     let mut block = Vec::new();
-    for (mut key, value) in entries {
+    for (mut key, mut value) in entries {
+        if for_cmd && key.eq_ignore_ascii_case("PATH") {
+            value = command_path(value);
+        }
         key.push("=");
         key.push(value);
         block.extend(wide(key));

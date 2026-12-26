@@ -177,14 +177,8 @@ impl App {
         };
         match (selection, path) {
             (Selection::Import, Some(path)) => {
-                window.set_importing(true);
                 self.notice("");
-                self.call(
-                    Reply::Imported,
-                    "POST",
-                    "/api/projects/import",
-                    Some(json!({"path":path})),
-                );
+                self.tools(&format!("import:{path}"));
             }
             (Selection::Folder, Some(path)) => {
                 let mut data = window.get_editor_data();
@@ -231,8 +225,6 @@ impl App {
         window.set_editor_error("".into());
         window.set_editor_busy(false);
         window.set_editing(!alias.is_empty());
-        let port = self.overview()["dashboard_port"].as_u64().unwrap_or(47831);
-        window.set_editor_dashboard_port(port.to_string().into());
         window.set_editor_open(true);
         self.update_editor_icon();
         if !path.is_empty() {
@@ -448,7 +440,12 @@ impl App {
                 }
                 "folder" => self.open_folder(Path::new(text(&project["path"]))),
                 "setup" => self.begin_editor(alias),
-                "start" if run.is_null() => self.start_project(alias),
+                "start"
+                    if run.is_null()
+                        || values(&self.project(alias)["services"]).next().is_some() =>
+                {
+                    self.start_project(alias)
+                }
                 "stop" => self.request_stop(text(&run["id"]).to_owned()),
                 _ => {}
             }
@@ -456,28 +453,16 @@ impl App {
         }
         match key {
             "add" => self.pick(Selection::Import, ""),
+            "scan-versions" => self.scan_versions(),
             "manual-add" => self.begin_editor(""),
-            "workspace" | "panel" => {
-                let expand = key == "workspace";
-                if let Some(window) = &self.window {
-                    let native = window.window();
-                    if expand {
-                        window.set_expanded(true);
-                        if native.size().to_logical(native.scale_factor()).width < 760.0 {
-                            native.set_size(slint::LogicalSize::new(900., 680.));
-                        }
-                    } else {
-                        native.set_maximized(false);
-                        native.set_size(slint::LogicalSize::new(498., 538.));
-                        window.set_expanded(false);
-                    }
-                }
-                if !expand {
-                    self.navigate(Page::Projects);
+            "edit" => self.begin_editor(&self.project.clone()),
+            "back" => {
+                if let Some(parent) = self.project(&self.project)["parent"].as_str() {
+                    self.inspect(parent.to_owned());
+                } else {
+                    self.navigate(Page::Projects)
                 }
             }
-            "edit" => self.begin_editor(&self.project.clone()),
-            "back" => self.navigate(Page::Projects),
             "connect" => self.integration_action("client:codex"),
             "refresh" => self.refresh(),
             "project-refresh" => {
@@ -518,6 +503,10 @@ impl App {
                     && !window.get_integration_client().is_empty()
                 {
                     window.set_integration_client("".into());
+                } else if let Some(window) = &self.window
+                    && window.get_settings_open()
+                {
+                    window.set_settings_open(false);
                 } else if self.page == Page::Projects && !self.project.is_empty() {
                     self.navigate(Page::Projects);
                 }
@@ -565,13 +554,18 @@ impl App {
             }
             "copy" => {
                 let output = if self.page == Page::Ports {
-                    address(self.selected_port())
+                    let port = self.selected_port();
+                    if port.is_null() {
+                        self.notice("This port is no longer listening.");
+                        return;
+                    }
+                    address(port)
                 } else {
                     self.open_log().unwrap_or_default().to_owned()
                 };
                 self.copy(
                     if self.page == Page::Ports {
-                        "Endpoint copied."
+                        "Local address copied (host and port)."
                     } else {
                         "Copied to clipboard."
                     },
@@ -608,9 +602,9 @@ impl App {
                     Err(error) => self.notice(&error.to_string()),
                 }
             }
-            "restore" | "compact-rows" | "default-ports" | "default-processes" | "confirm-stop" => {
-                self.change_workspace(key)
-            }
+            "light-theme" | "dark-theme" | "system-theme" | "alerts" | "alert-sound"
+            | "restore" | "compact-rows" | "default-ports" | "default-processes"
+            | "confirm-stop" => self.change_workspace(key),
             "quit" => self.confirm(
                 Confirmation::Quit,
                 "Quit Portrove and stop its managed runs?",
@@ -621,6 +615,9 @@ impl App {
             }
             "confirm" => match self.dismiss_confirmation() {
                 Some(Confirmation::Tool(key)) => self.tools(&key),
+                Some(Confirmation::RemoveCodex) => {
+                    self.setup_codex(super::checks::CodexAction::Remove)
+                }
                 Some(Confirmation::Quit) => self.start_quit(),
                 Some(Confirmation::StopRun(id)) => self.stop(&id),
                 Some(Confirmation::Remove(alias)) => {
@@ -647,11 +644,14 @@ impl App {
         self.render();
     }
 
-    fn integration_action(&self, action: &str) {
+    fn integration_action(&mut self, action: &str) {
         let Some(window) = &self.window else {
             return;
         };
         match action {
+            "setup-codex" => self.setup_codex(super::checks::CodexAction::Register),
+            "check-codex" => self.setup_codex(super::checks::CodexAction::Check),
+            "remove-codex" => self.confirm(Confirmation::RemoveCodex, "Remove Portrove from Codex? Existing sessions may remain connected until you restart Codex."),
             "close" => window.set_integration_client("".into()),
             "copy" => self.copy("Prompt copied.", &window.get_integration_prompt()),
             "copy-config" => self.copy("Configuration copied.", &window.get_integration_config()),
@@ -690,6 +690,18 @@ impl App {
         let workspace = &mut self.workspace;
         match key {
             "restore" => workspace.restore_page = !workspace.restore_page,
+            "system-theme" => {
+                workspace.system_theme = true;
+                if let Some(window) = &self.window {
+                    window.set_light_theme(super::system_light(window));
+                }
+            }
+            "light-theme" | "dark-theme" => {
+                workspace.system_theme = false;
+                workspace.light_theme = key == "light-theme";
+            }
+            "alerts" => workspace.alerts = !workspace.alerts,
+            "alert-sound" => workspace.alert_sound = !workspace.alert_sound,
             "compact-rows" => workspace.compact_rows = !workspace.compact_rows,
             "default-ports" => workspace.all_ports = !workspace.all_ports,
             "default-processes" => {
@@ -704,6 +716,82 @@ impl App {
 
     pub(super) fn respond(&mut self, reply: Reply, result: ResultValue) {
         match reply {
+            Reply::Alerts(since) => {
+                if self.hidden
+                    && self.workspace.alerts
+                    && since == self.alerts_since
+                    && let Ok(report) = result
+                    && let Some(tray) = &self.tray
+                {
+                    self.alerts_since = report["checked"].as_u64().unwrap_or(since);
+                    let runs = &report["due"];
+                    let due: std::collections::BTreeSet<_> = values(runs)
+                        .filter_map(|run| run["id"].as_str())
+                        .map(str::to_owned)
+                        .collect();
+                    if let Some(name) = report["failures"][0].as_str() {
+                        tray.warn_failed(
+                            name,
+                            values(&report["failures"]).count(),
+                            self.workspace.alert_sound,
+                        );
+                        // Leave new reminders eligible for the next poll.
+                        self.warned.retain(|id| due.contains(id));
+                        return;
+                    }
+                    if !due.is_subset(&self.warned)
+                        && let Some(first) = values(runs).min_by_key(|run| run["seconds"].as_u64())
+                    {
+                        tray.warn_expiring(
+                            first["name"].as_str().unwrap_or("Your app"),
+                            due.len(),
+                            first["seconds"].as_u64().unwrap_or(0),
+                            self.workspace.alert_sound,
+                        );
+                    }
+                    self.warned = due;
+                }
+                return;
+            }
+            Reply::External => {
+                self.external_pending = false;
+                if let Some(window) = &self.window {
+                    let rows = result
+                        .as_ref()
+                        .map(|report| super::view::external_rows(report, &self.ignored_ports))
+                        .unwrap_or_default();
+                    window.set_external_rows(slint_model(rows));
+                    window.set_external_status(if result.is_err() {
+                        "Couldn’t check local ports".into()
+                    } else {
+                        "No other development ports detected".into()
+                    });
+                }
+                return;
+            }
+            Reply::CodexSetup => {
+                if let Some(w) = &self.window {
+                    w.set_setup_busy(false);
+                    w.set_codex_registered(
+                        result.as_ref().is_ok_and(|info| info["registered"] == true),
+                    );
+                    w.set_setup_note(match result {
+                        Ok(info) => text(&info["note"]).into(),
+                        Err(error) => error.into(),
+                    });
+                }
+            }
+            Reply::VersionScan(alias) => {
+                if let Some(w) = &self.window {
+                    w.set_scan_busy(false);
+                }
+                if let Some((id, details)) = self.project_details.as_mut()
+                    && *id == alias
+                    && let Ok(versions) = result
+                {
+                    details["latest"] = versions;
+                }
+            }
             Reply::Tools(id, key) => self.tool_result(id, &key, result),
             Reply::Refresh(key) => {
                 if self.pending_refresh != Some(key) {
@@ -714,6 +802,11 @@ impl App {
                     return;
                 }
                 self.loaded = true;
+                if result.is_err()
+                    && let Some(window) = &self.window
+                {
+                    window.set_starting(false);
+                }
                 match result {
                     Ok(value) => {
                         self.snapshot = value;
@@ -750,11 +843,22 @@ impl App {
                 }
             }
             Reply::Detail(key) => {
-                if key != self.detail_key() {
+                if key.project != self.project || self.project.is_empty() {
                     return;
                 }
                 match result {
                     Ok(value) => {
+                        if let Some(bytes) = value["bytes"].as_u64() {
+                            let path = text(&self.project(&self.project)["path"]).to_owned();
+                            let history = self.workspace.disk_history.entry(path).or_default();
+                            let now = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_secs();
+                            history.push((now, bytes));
+                            history.drain(..history.len().saturating_sub(30));
+                            self.save_workspace();
+                        }
                         self.detail = Some((key, value));
                         self.notice("");
                     }
@@ -786,16 +890,19 @@ impl App {
                     }
                     Err(error) => error,
                 };
-                if self
-                    .log
-                    .as_ref()
-                    .is_none_or(|(_, _, previous)| *previous != output)
+                let light = self.window.as_ref().is_some_and(|w| w.get_light_theme());
+                if light != self.log_light
+                    || self
+                        .log
+                        .as_ref()
+                        .is_none_or(|(_, _, previous)| *previous != output)
                 {
-                    self.styled_log = super::terminal::styled(&output);
+                    self.styled_log = super::terminal::styled(&output, light);
+                    self.log_light = light;
                     self.log = Some((key, id, output));
                 }
             }
-            Reply::Imported => {
+            Reply::Imported { start } => {
                 if let Some(window) = &self.window {
                     window.set_importing(false);
                 }
@@ -818,8 +925,15 @@ impl App {
                         self.project = alias.into();
                         self.selected = "overview".into();
                         self.read_project_details();
+                        self.refresh();
                         if value["added"] != true {
                             self.notice("This folder is already in your projects.");
+                        } else if start {
+                            if values(&project["services"]).next().is_some() {
+                                self.tools("launch");
+                            } else {
+                                self.start(alias);
+                            }
                         }
                     }
                     Err(error) => self.notice(&error),

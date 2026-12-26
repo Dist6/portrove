@@ -9,7 +9,13 @@
 # Local research, design notes and framework trials
 /experiments/
 /docs/plans/
-/docs/critica-portrove-*.md
-/docs/portrove-mercado-*.md
+/docs/*.local.md
+/docs/private/
 .env.*
 !.env.example
+
+# Local workspace instructions and notes
+AGENTS.md
+/CLAUDE.md
+/.codex/
+/.agents/
