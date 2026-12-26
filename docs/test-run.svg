@@ -1,29 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 224" role="img" aria-labelledby="title">
-  <title id="title">Only the test server stops</title>
-  <rect width="860" height="224" rx="16" fill="#18191b"/>
-  <path d="M24 58H836M24 136H836" stroke="#393b40"/>
-  <path d="M404 58V204M636 58V204" stroke="#383a3e" stroke-dasharray="4 6"/>
-  <g font-family="Segoe UI,Arial,sans-serif" font-size="18" fill="#c2c4c8" text-anchor="middle">
-    <text x="290" y="37">Before the test</text>
-    <text x="520" y="37">During the test</text>
-    <text x="748" y="37">After the test</text>
-    <g text-anchor="start" fill="#fafafa" font-weight="600">
-      <text x="26" y="103">Your website</text>
-      <text x="26" y="180">Mobile app server</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 342" role="img" aria-labelledby="title desc">
+  <title id="title">When testing is over</title>
+  <desc id="desc">Example with three development servers. Without Portrove — 3 processes still running. With Portrove and MCP — 1 running · 2 stopped.</desc>
+  <rect width="880" height="342" rx="16" fill="#191a1c"/>
+  <path d="M440 28V312M30 86H410M470 86H850M30 150H410M470 150H850M30 214H410M470 214H850M30 278H410M470 278H850" stroke="#37393c"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#f5f6f7" font-size="19">
+    <g font-size="24" font-weight="600">
+      <text x="30" y="40">Without Portrove</text>
+      <text x="470" y="40">With Portrove and MCP</text>
     </g>
-    <path d="M290 110H748" stroke="#66d8a3" stroke-width="3"/>
-    <g fill="#85e1b7">
-      <circle cx="290" cy="110" r="6"/>
-      <circle cx="748" cy="110" r="6"/>
-      <text x="290" y="92">Already running</text>
-      <text x="748" y="92">Still running</text>
+    <text x="30" y="68" fill="#f5bf79">3 processes still running</text>
+    <text x="470" y="68" fill="#81dfbc">1 running · 2 stopped</text>
+    <g transform="translate(0 118)">
+      <circle cx="37" r="5" fill="#f5bf79"/>
+      <text x="56" y="6" font-family="Consolas, monospace">node.exe</text>
+      <text x="410" y="6" text-anchor="end">320 MB</text>
+      <text x="470" y="6">Online store</text>
+      <circle cx="737" r="6" fill="#81dfbc"/>
+      <text x="756" y="6" fill="#81dfbc">Running</text>
     </g>
-    <path d="M520 188H748" stroke="#efbb70" stroke-width="3"/>
-    <g fill="#ffd198">
-      <circle cx="520" cy="188" r="6"/>
-      <rect x="741" y="181" width="14" height="14" rx="2"/>
-      <text x="520" y="170">AI starts it</text>
-      <text x="748" y="170">AI stops it</text>
+    <g transform="translate(0 182)">
+      <circle cx="37" r="5" fill="#f5bf79"/>
+      <text x="56" y="6" font-family="Consolas, monospace">node.exe</text>
+      <text x="410" y="6" text-anchor="end">180 MB</text>
+      <text x="470" y="6">Payment server</text>
+      <rect x="731" y="-6" width="12" height="12" rx="2" fill="#aaaeb4"/>
+      <text x="756" y="6" fill="#c4c7cb">Stopped</text>
+    </g>
+    <g transform="translate(0 246)">
+      <circle cx="37" r="5" fill="#f5bf79"/>
+      <text x="56" y="6" font-family="Consolas, monospace">node.exe</text>
+      <text x="410" y="6" text-anchor="end">240 MB</text>
+      <text x="470" y="6">Sales dashboard</text>
+      <rect x="731" y="-6" width="12" height="12" rx="2" fill="#aaaeb4"/>
+      <text x="756" y="6" fill="#c4c7cb">Stopped</text>
+    </g>
+    <g font-size="17" fill="#c4c7cb">
+      <text x="30" y="315">Which project is using this memory?</text>
+      <text x="470" y="315">Online store · localhost:5173 · 320 MB</text>
     </g>
   </g>
 </svg>

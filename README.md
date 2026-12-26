@@ -6,8 +6,11 @@
 
   <p><strong>English</strong> · <a href="docs/README.es.md">Español</a></p>
 
-  <h2>Your AI finished testing. What’s still running on your PC?</h2>
-  <p>Portrove is a lightweight Windows app for managing local development servers. When your coding assistant starts a server through Portrove, you can see which project it belongs to, check its memory use and set it to stop automatically.</p>
+  <h2>What did your AI coding assistant leave running?</h2>
+  <p>Portrove is a lightweight Windows app that tracks the servers your assistant starts through it. See which project each server belongs to, check its memory use and stop the ones you’re done with.</p>
+
+  <h3><a href="https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip">Download for Windows x64 ↓</a></h3>
+  <p>Portrove 0.2.0 Beta 1 · ZIP · 13 MB · <a href="https://github.com/Dist6/portrove/releases/tag/v0.2.0-beta.1">Release notes</a></p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Windows build" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -16,22 +19,28 @@
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-287C56"></a>
   </p>
 
-  <p><a href="https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip"><strong>Download Windows x64 beta</strong></a> · <a href="#quick-start">Quick start</a> · <a href="#ai-assistants">AI assistants</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Open an issue</a></p>
+  <p><a href="#quick-start">Quick start</a> · <a href="#ai-assistants">AI assistants</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Open an issue</a></p>
 </div>
 
-You ask Codex or Claude Code to test sign-in on your mobile app. It starts a server on your PC to handle login requests. The test passes and you close the chat. **That server can keep using memory and block the port your next project needs.**
+You ask Codex to open your online store so you can check a change. Then you test payments and the sales dashboard. You move on to another project. **You only notice the three servers are still running when your PC starts slowing down.** In Windows Task Manager, all three are called `node.exe`. Which ones can you close?
 
-Windows Task Manager shows several copies of `node.exe`. One runs the website you’re working on. Another was just for the test. Which one can you close?
+## The same three tests, with and without Portrove
 
-## Stop the test server and leave your website running
+Connect your assistant to Portrove through **MCP**, which lets it check and manage servers from your chat. Ask it to start the tests through Portrove and leave only the store running when it finishes.
 
-Ask your assistant to run the test through Portrove. It can check what’s already running, reuse an existing server and stop only the one it started. Portrove keeps track of each server it starts by project.
+![Without Portrove, three node.exe processes remain. With Portrove, the assistant stopped the payment server and sales dashboard. The store is still running on port 5173.](docs/test-run.svg)
 
-![Your website runs before, during and after the test. The assistant starts the mobile app server and stops it when the test ends.](docs/test-run.svg)
+*Illustration using sample projects, port and memory values.*
 
-**What if the assistant forgets to stop it?** By default, Portrove stops temporary servers started through its assistant connection (MCP) after 30 minutes or when that connection closes, whichever comes first. A chat reply can finish while the connection stays open.
+### Ask from the same chat
 
-## See what’s still running
+> Check Portrove for everything that started today. What stopped and what’s still running? Show the port and memory use for each active server.
+
+Open **Activity** to see when each server started and how it finished. Open **Processes** to check what’s still running and stop it yourself.
+
+**If your assistant forgets to clean up**, Portrove stops temporary runs started through MCP after 30 minutes by default, or sooner if the connection closes. The assistant can finish replying while the connection stays open.
+
+## Your projects and servers in Windows
 
 <div align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.png"><img width="48%" src="docs/screenshots/projects-light.png" alt="Two of four saved projects are running. One has a timer."></picture>
