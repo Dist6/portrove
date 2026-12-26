@@ -6,8 +6,11 @@
 
   <p><a href="../README.md">English</a> · <strong>Español</strong></p>
 
-  <h2>La IA terminó la prueba. ¿Qué sigue corriendo en tu PC?</h2>
-  <p>Portrove es una aplicación ligera para Windows que te ayuda a controlar tus servidores locales. Cuando tu asistente inicia un servidor a través de Portrove, puedes ver a qué proyecto pertenece, cuánta memoria consume y cuándo quieres que se detenga.</p>
+  <h2>¿Qué dejó tu asistente de IA funcionando en tu PC?</h2>
+  <p>Portrove es una aplicación ligera para Windows. Cuando tu asistente inicia servidores a través de Portrove, ves a qué proyecto pertenece cada uno y cuánto consume. Puedes detener los que ya no necesitas.</p>
+
+  <h3><a href="https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip">Descargar para Windows x64 ↓</a></h3>
+  <p>Portrove 0.2.0 Beta 1 · ZIP · 13 MB · <a href="https://github.com/Dist6/portrove/releases/tag/v0.2.0-beta.1">Notas de la beta</a></p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Compilación de Windows" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -16,22 +19,28 @@
     <a href="../LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/Licencia-MIT-287C56"></a>
   </p>
 
-  <p><a href="https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip"><strong>Descargar beta para Windows x64</strong></a> · <a href="#primeros-pasos">Primeros pasos</a> · <a href="#asistentes-de-ia">Asistentes de IA</a> · <a href="../CONTRIBUTING.md">Contribuir</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a></p>
+  <p><a href="#primeros-pasos">Primeros pasos</a> · <a href="#asistentes-de-ia">Asistentes de IA</a> · <a href="../CONTRIBUTING.md">Contribuir</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a></p>
 </div>
 
-Le pides a Codex o a Claude Code que pruebe el inicio de sesión de tu aplicación móvil. Para hacerlo, el asistente arranca en tu PC el servidor que valida las contraseñas. La prueba termina y cierras el chat. **El servidor puede seguir usando memoria y ocupando el puerto que necesitas para tu próximo proyecto.**
+Le pides a Codex que abra tu tienda para revisar un cambio. Después pruebas los pagos y el panel de ventas. Cuando terminas, cambias de proyecto. **Solo cuando tu PC empieza a ir lento descubres que los tres servidores siguen consumiendo memoria.** En el Administrador de tareas los tres se llaman `node.exe`. ¿Cuál puedes cerrar?
 
-En el Administrador de tareas ves varios procesos llamados `node.exe`. Uno mantiene abierta la web en la que estás trabajando. Otro se usó para la prueba. ¿Cuál puedes cerrar?
+## Las mismas tres pruebas, con y sin Portrove
 
-## Detén el servidor de prueba y deja tu web en marcha
+Conecta tu asistente a Portrove mediante **MCP**, la conexión que le permite consultar y controlar tus servidores desde el chat. Pídele que inicie las pruebas a través de Portrove y que al terminar deje abierta solo la tienda.
 
-Pídele al asistente que use Portrove para iniciar la prueba. Así puede comprobar qué está activo, reutilizar lo que ya tienes abierto y detener al final solo el servidor que inició. Cada servidor que arranca a través de Portrove queda asociado a su proyecto.
+![Sin Portrove quedan tres procesos node.exe. Con Portrove el asistente detuvo el servidor de pagos y el panel de ventas. La tienda sigue activa en el puerto 5173.](test-run.es.svg)
 
-![Tu web sigue activa antes, durante y después de la prueba. El asistente inicia el servidor de la aplicación móvil y lo detiene al terminar.](test-run.es.svg)
+*Los proyectos, el puerto y el consumo son ilustrativos.*
 
-**¿Y si el asistente se olvida de detenerlo?** Por defecto, Portrove detiene los servidores temporales que el asistente inicia a través de su conexión con la aplicación (MCP) al cabo de 30 minutos o cuando se cierra esa conexión, lo que ocurra primero. El final de una respuesta en el chat no cierra necesariamente la conexión.
+### Pregúntalo desde el mismo chat
 
-## Comprueba qué sigue activo
+> Consulta en Portrove qué se inició hoy, qué se detuvo y qué sigue activo. Dime qué puerto y cuánta memoria usa cada servidor activo.
+
+En **Activity** puedes revisar cuándo se inició cada servidor y cómo terminó. En **Processes** ves cuáles siguen activos y puedes detenerlos tú mismo.
+
+**Si el asistente se olvida de cerrar un servidor**, Portrove detiene por defecto las ejecuciones temporales iniciadas por MCP a los 30 minutos o cuando se cierra la conexión, lo que ocurra primero. El asistente puede terminar de responder y seguir conectado.
+
+## Tus proyectos y sus servidores en Windows
 
 <div align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/projects-dark.png"><img width="48%" src="screenshots/projects-light.png" alt="Hay dos proyectos activos de cuatro guardados. Uno tiene un temporizador."></picture>
