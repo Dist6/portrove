@@ -10,7 +10,7 @@ Portrove helps people run local projects without losing track of servers, ports 
 2. For a new feature or a change to saved data, permissions or cleanup behavior, describe the workflow first. Small fixes and documentation edits can go straight to a pull request.
 3. Looking for a starting point? Check [good first issues](https://github.com/Dist6/portrove/labels/good%20first%20issue) or try the [first project walkthrough](README.md#run-your-first-project) and tell us where you got stuck.
 
-You can write a report in English or Spanish. Keep application strings in English. Use sample projects and remove identifying information from logs and screenshots.
+Keep application strings in English. Use sample projects and remove identifying information from logs and screenshots.
 
 ## Work on a branch
 
