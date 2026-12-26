@@ -42,9 +42,25 @@ https://lobehub.com/icons/codex
 https://lobehub.com/icons/claude
 https://github.com/lobehub/lobe-icons/blob/master/LICENSE
 
+Additional Rust dependency notices
+----------------------------------
+Taffy 0.15.1
+https://github.com/DioxusLabs/taffy/blob/0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a/LICENSE
+
+rspolib 0.1.2
+https://github.com/mondeja/rspolib/blob/8170d99ebad29d894712ccb3dc6d0be2198d3055/LICENSE
+
 MIT License
 
+LobeHub icons
 Copyright (c) 2023 LobeHub
+
+Taffy
+Copyright (c) 2018 Visly Inc.
+Copyright (c) 2026 Taffy Authors
+
+rspolib
+Copyright (c) 2023-2025 Álvaro Mondéjar Rubio
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
