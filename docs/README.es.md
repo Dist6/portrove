@@ -6,8 +6,8 @@
 
   <p><a href="../README.md">English</a> · <strong>Español</strong></p>
 
-  <p><strong>Controla tus proyectos locales desde una sola ventana.</strong><br>
-  Portrove es una aplicación ligera para Windows que te muestra qué sigue funcionando, qué puertos están en uso y qué puedes detener cuando termines.</p>
+  <h2>La IA terminó la prueba. ¿Qué sigue corriendo en tu PC?</h2>
+  <p>Portrove es una aplicación ligera para Windows que te ayuda a controlar tus servidores locales. Cuando tu asistente inicia un servidor a través de Portrove, puedes ver a qué proyecto pertenece, cuánta memoria consume y cuándo quieres que se detenga.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Compilación de Windows" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -16,34 +16,45 @@
     <a href="../LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/Licencia-MIT-287C56"></a>
   </p>
 
-  <p><a href="#primeros-pasos">Primeros pasos</a> · <a href="#asistentes-de-ia">Asistentes de IA</a> · <a href="../CONTRIBUTING.md">Contribuir</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a></p>
+  <p><a href="https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip"><strong>Descargar beta para Windows x64</strong></a> · <a href="#primeros-pasos">Primeros pasos</a> · <a href="#asistentes-de-ia">Asistentes de IA</a> · <a href="../CONTRIBUTING.md">Contribuir</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a></p>
 </div>
 
-## ¿Para qué sirve Portrove?
+Le pides a Codex o a Claude Code que pruebe el inicio de sesión de tu aplicación móvil. Para hacerlo, el asistente arranca en tu PC el servidor que valida las contraseñas. La prueba termina y cierras el chat. **El servidor puede seguir usando memoria y ocupando el puerto que necesitas para tu próximo proyecto.**
 
-Cuando creas una web o una aplicación, a menudo ejecutas una copia en tu equipo para probarla en el navegador. Quizá hayas visto una dirección como `localhost:5173`. **Cerrar la pestaña puede dejar el servidor encendido.** Al día siguiente, ese programa puede seguir consumiendo memoria o impedir que arranque otro proyecto.
+En el Administrador de tareas ves varios procesos llamados `node.exe`. Uno mantiene abierta la web en la que estás trabajando. Otro se usó para la prueba. ¿Cuál puedes cerrar?
 
-Portrove guarda la carpeta de cada proyecto y la instrucción para iniciarlo. Cuando vuelvas a trabajar, puedes iniciarlo, abrirlo en el navegador y detenerlo desde la misma ventana. Si trabajas en varios proyectos a la vez, puedes ver cuáles siguen activos.
+## Detén el servidor de prueba y deja tu web en marcha
+
+Pídele al asistente que use Portrove para iniciar la prueba. Así puede comprobar qué está activo, reutilizar lo que ya tienes abierto y detener al final solo el servidor que inició. Cada servidor que arranca a través de Portrove queda asociado a su proyecto.
+
+![Tu web sigue activa antes, durante y después de la prueba. El asistente inicia el servidor de la aplicación móvil y lo detiene al terminar.](test-run.es.svg)
+
+**¿Y si el asistente se olvida de detenerlo?** Por defecto, Portrove detiene los servidores temporales que el asistente inicia a través de su conexión con la aplicación (MCP) al cabo de 30 minutos o cuando se cierra esa conexión, lo que ocurra primero. El final de una respuesta en el chat no cierra necesariamente la conexión.
+
+## Comprueba qué sigue activo
 
 <div align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/projects-dark.png"><img width="48%" src="screenshots/projects-light.png" alt="Hay dos proyectos activos de cuatro guardados. Uno tiene un temporizador."></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/processes-dark.png"><img width="48%" src="screenshots/processes-light.png" alt="Memoria, CPU y tiempo restante de la prueba, con los controles Keep y Stop."></picture>
 </div>
 
-*Capturas reales con proyectos de ejemplo. A la izquierda se ven los proyectos guardados y a la derecha, los programas en ejecución.*
+| Si quieres… | Abre… |
+| --- | --- |
+| Volver a abrir tu web sin recordar el comando ni la dirección | **Projects** (izquierda). Elige tu proyecto y pulsa **Start** y luego **Open**. |
+| Saber qué consume memoria o CPU | **Processes** (derecha). Busca el proyecto y revisa cuánto lleva activo. |
+| Seguir probando o terminar ahora | **Keep** cancela el temporizador. **Stop** detiene esa ejecución y los procesos que creó. |
+| Averiguar por qué un puerto está ocupado | **Ports** muestra qué programa lo usa. **Find apps** puede sugerir su carpeta. |
 
-### ¿Qué puedo detener sin interrumpir mi trabajo?
-
-En **Projects** están todos tus proyectos, incluidos los que tienes apagados. En **Processes** ves qué sigue activo, desde hace cuánto y cuánta memoria y CPU consume. Si solo necesitas un servidor para una prueba, puedes ponerle un temporizador. **Keep** cancela el temporizador. **Stop** detiene esa ejecución y los procesos que creó, y deja los demás proyectos en marcha.
-
-Si iniciaste un servidor desde otra terminal, Portrove puede mostrar su puerto y el programa que lo usa. **Find apps** sugiere carpetas cuando encuentra información suficiente. Los servidores externos son de solo lectura. El número de puerto por sí solo no permite saber a qué proyecto pertenece un servidor ni qué asistente lo inició.
+Las capturas usan proyectos de ejemplo. Puedes usar Portrove sin IA. Si un servidor se inició fuera de Portrove, puedes consultar su puerto y proceso, pero Portrove no lo detiene ni puede saber con certeza qué chat lo abrió.
 
 ## Primeros pasos
 
-Por ahora, Portrove se distribuye como código fuente. Todavía no hay un instalador publicado. Para compilar la aplicación necesitas Windows de 64 bits, Git, Rust instalado con rustup y Visual Studio Build Tools con la opción **Desarrollo para el escritorio con C++**.
+[Descarga el ZIP para Windows x64](https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip), extrae todos los archivos y abre `portrove.exe`. Si prefieres tener un acceso en el menú Inicio, ejecuta `Install.cmd`. La beta aún no tiene firma digital.
 
 <details>
-<summary>Cómo compilar y abrir Portrove desde PowerShell</summary>
+<summary>Opcional · Compilar desde el código fuente</summary>
+
+Para compilar la aplicación necesitas Windows de 64 bits, Git, Rust instalado con rustup y Visual Studio Build Tools con la opción **Desarrollo para el escritorio con C++**.
 
 Ejecuta estos comandos en la carpeta donde guardas tus proyectos. La primera compilación descarga las dependencias. Después puedes abrir `target\release\portrove.exe` directamente.
 
@@ -102,8 +113,6 @@ Abre **Android** para ver los emuladores y dispositivos conectados. Puedes consu
 
 ## Asistentes de IA
 
-Puedes gestionar tus proyectos sin conectar un asistente. Si usas Codex, también puedes pedirle que inicie una prueba a través de Portrove. La verás en la misma ventana y podrás decidir si la dejas funcionando.
-
 **MCP** es la conexión que permite al asistente consultar qué está activo, leer registros y ejecutar comandos guardados. Conecta solo clientes de confianza.
 
 1. Deja `portrove.exe` en una ubicación estable. En **Settings → MCP**, selecciona **Codex** y pulsa **Set up Codex**.
@@ -111,7 +120,7 @@ Puedes gestionar tus proyectos sin conectar un asistente. Si usas Codex, tambié
 
 > Usa Portrove para comprobar si el proyecto ya está funcionando. Si está activo, reutilízalo. Si hace falta, inícialo para la prueba. Al terminar, detén solo lo que hayas iniciado y dime qué sigue activo.
 
-Una ejecución iniciada por MCP suele terminar a los 30 minutos o al cerrarse la conexión. El asistente puede terminar de responder y mantener la conexión abierta. Si ejecuta un comando directamente en una terminal, Portrove no puede atribuirlo con certeza a esa conversación.
+La integración con Codex se configura desde Portrove. La compatibilidad con Claude Code y Antigravity es experimental.
 
 <details>
 <summary>Plugin opcional de Codex y otros clientes</summary>
@@ -129,7 +138,7 @@ claude mcp add --scope local --transport stdio portrove -- "C:\Tools\Portrove\po
 claude mcp get portrove
 ```
 
-La compatibilidad con Claude Code y Antigravity es experimental.
+Usa el mismo mensaje de prueba para comprobar que el cliente puede consultar tus proyectos.
 
 </details>
 

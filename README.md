@@ -6,8 +6,8 @@
 
   <p><strong>English</strong> · <a href="docs/README.es.md">Español</a></p>
 
-  <p><strong>Run your local projects from one place.</strong><br>
-  Portrove is a lightweight Windows app that shows you what’s running, which ports are in use and what you can stop when you’re done.</p>
+  <h2>Your AI finished testing. What’s still running on your PC?</h2>
+  <p>Portrove is a lightweight Windows app for managing local development servers. When your coding assistant starts a server through Portrove, you can see which project it belongs to, check its memory use and set it to stop automatically.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Windows build" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -16,34 +16,45 @@
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-287C56"></a>
   </p>
 
-  <p><a href="#quick-start">Quick start</a> · <a href="#ai-assistants">AI assistants</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Open an issue</a></p>
+  <p><a href="https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip"><strong>Download Windows x64 beta</strong></a> · <a href="#quick-start">Quick start</a> · <a href="#ai-assistants">AI assistants</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Open an issue</a></p>
 </div>
 
-## What does Portrove do?
+You ask Codex or Claude Code to test sign-in on your mobile app. It starts a server on your PC to handle login requests. The test passes and you close the chat. **That server can keep using memory and block the port your next project needs.**
 
-When you build a website or an app, you often run a copy on your own computer so you can try it in a browser. You might see an address like `localhost:5173`. **Closing the browser tab can leave the server running.** Tomorrow, that server might still be using memory or blocking another project from starting.
+Windows Task Manager shows several copies of `node.exe`. One runs the website you’re working on. Another was just for the test. Which one can you close?
 
-Portrove gives each project a place in one Windows app. Save its folder and how to start it, then use **Start**, **Open** and **Stop** whenever you come back. You can run several projects at once and see which ones are still using your computer.
+## Stop the test server and leave your website running
+
+Ask your assistant to run the test through Portrove. It can check what’s already running, reuse an existing server and stop only the one it started. Portrove keeps track of each server it starts by project.
+
+![Your website runs before, during and after the test. The assistant starts the mobile app server and stops it when the test ends.](docs/test-run.svg)
+
+**What if the assistant forgets to stop it?** By default, Portrove stops temporary servers started through its assistant connection (MCP) after 30 minutes or when that connection closes, whichever comes first. A chat reply can finish while the connection stays open.
+
+## See what’s still running
 
 <div align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.png"><img width="48%" src="docs/screenshots/projects-light.png" alt="Two of four saved projects are running. One has a timer."></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/processes-dark.png"><img width="48%" src="docs/screenshots/processes-light.png" alt="Memory, CPU and time remaining for a test run, with Keep and Stop controls."></picture>
 </div>
 
-*These Windows screenshots show saved projects on the left and running programs on the right. Both use sample projects.*
+| If you want to… | Go to… |
+| --- | --- |
+| Reopen your website without remembering the command or address | **Projects** (left). Choose a project, then **Start** and **Open**. |
+| Find out what’s using memory or CPU | **Processes** (right). Check the project name, resource use and time running. |
+| Keep testing or finish early | **Keep** cancels the timer. **Stop** ends that run and its child processes. |
+| Find out why a port is busy | **Ports** shows the program using it. **Find apps** can suggest its project folder. |
 
-### What can I safely stop?
-
-**Projects** shows what you saved, including apps that are off. **Processes** shows what is running, how long it has been open and how much memory and CPU it uses. If you only needed a server for a test, you can set a timer and let Portrove stop it for you. **Keep** cancels the timer. **Stop** ends that run and its child processes without stopping your other projects.
-
-If a server started in another terminal, Portrove can show the port and process. **Find apps** can suggest a project folder when the process provides enough information. External servers are read-only. A port number alone cannot tell Portrove which project or assistant started one.
+The screenshots use sample projects. You can use Portrove without AI. For servers started outside Portrove, you can inspect the port and process, but Portrove can’t stop them or reliably tell which chat started them.
 
 ## Quick start
 
-Portrove is currently distributed as source code. There’s no published installer yet. To build the Windows app, you’ll need a 64-bit Windows PC, Git, Rust installed through rustup, and Visual Studio Build Tools with **Desktop development with C++**.
+[Download the Windows x64 ZIP](https://github.com/Dist6/portrove/releases/download/v0.2.0-beta.1/Portrove-0.2.0-beta.1-windows-x64.zip), extract all files and open `portrove.exe`. To add a Start menu shortcut, run `Install.cmd` instead. This beta is unsigned.
 
 <details>
-<summary>Build and open Portrove in PowerShell</summary>
+<summary>Optional · Build from source</summary>
+
+To build the Windows app, you’ll need a 64-bit Windows PC, Git, Rust installed through rustup, and Visual Studio Build Tools with **Desktop development with C++**.
 
 Run these commands in a folder where you keep your projects. The first build downloads the dependencies. After that, you can open `target\release\portrove.exe` directly.
 
@@ -102,8 +113,6 @@ Open **Android** to see your emulators and connected devices. Inspect an authori
 
 ## AI assistants
 
-You can use every project control without an AI assistant. If you use Codex, you can also let it start a test through Portrove. You’ll see the run in the same window and can decide whether to keep it.
-
 **MCP** is the connection that lets your assistant ask Portrove what’s running, read logs and start saved commands. Connect only clients you trust.
 
 1. Keep `portrove.exe` in a stable location. In **Settings → MCP**, select **Codex** and choose **Set up Codex**.
@@ -111,7 +120,7 @@ You can use every project control without an AI assistant. If you use Codex, you
 
 > Use Portrove to check whether this project is running. Reuse it if it is. Otherwise, start it for the test. When you finish, stop only what you started and tell me what’s still running.
 
-A new run started through MCP normally ends after 30 minutes or when its connection closes. A chat reply can finish while the connection stays open. If an assistant runs a command directly in a terminal, Portrove can’t reliably attribute it to that chat.
+Portrove includes setup for Codex. Claude Code and Antigravity support is experimental.
 
 <details>
 <summary>Optional Codex plugin and other clients</summary>
@@ -129,7 +138,7 @@ claude mcp add --scope local --transport stdio portrove -- "C:\Tools\Portrove\po
 claude mcp get portrove
 ```
 
-Claude Code and Antigravity support is experimental.
+Try the same prompt to check that the client can see your projects.
 
 </details>
 
