@@ -8,6 +8,7 @@ import { Fact, ProjectDetail } from "project-detail.slint";
 import { SettingsPage, IntegrationDialog, SettingsState } from "settings.slint";
 import { EditorData, EditorPreview, ProjectEditor, StackRow } from "editor.slint";
 import { ToolsSheet, ToolRow } from "tools.slint";
+import { Startup } from "startup.slint";
 export { ToolRow }
 import { AboutSlint, ListView } from "std-widgets.slint";
 export { Art, NavItem, ProjectCard, Row, Command, EditorData, EditorPreview, StackRow, Fact, InventoryRow, TableColumn, TableSection, SettingsState }
@@ -15,9 +16,16 @@ export { PortroveTray } from "tray.slint";
 export { AndroidRecommendation, AndroidDeviceDetails, AndroidDeviceRow, AndroidAvdRow, AndroidPackageRow }
 
 export component Portrove inherits Window {
+    no-frame: true;
+    callback frame-action(string);
+    callback resize-edge(int);
+    in-out property <bool> dragging-folder;
+    out property <bool> can-drop: root.home && !root.loading && !root.importing && !root.editor-open && !root.quick-open && !root.about-open && root.integration-client == "" && root.tools-title == "" && root.confirm-message == "";
     in property <string> version;
     private property <bool> about-open;
     in property <image> tools-qr;
+    in property <bool> reviewing-import;
+    in property <bool> can-start-import;
     in property <string> tools-title;
     in property <string> tools-subtitle;
     in property <[ToolRow]> tools-rows;
@@ -26,24 +34,38 @@ export component Portrove inherits Window {
     title: "Portrove";
     icon: @image-url("../../../icons/portrove/portrove-white-256.png");
     preferred-width: 498px; preferred-height: 538px;
-    min-width: 360px; min-height: 420px;
+    min-width: 460px; min-height: 510px;
     background: Palette.canvas;
     default-font-family: "Geist";
     default-font-size: 15px;
 
     in property <[NavItem]> navigation;
     in property <int> page;
+    property <int> search-request;
+    property <bool> workspace-searching;
+    in-out property <bool> light-theme <=> Palette.light;
+    in-out property <bool> settings-open;
+    property <bool> settings-visible: root.settings-open || root.page == 5;
     in property <[ProjectCard]> projects;
     in property <int> project-count;
+    in property <int> running-projects;
     in property <int> active-count;
     in property <string> cpu: "0.0%";
     in property <string> ram: "0 B";
-    in-out property <bool> expanded;
     in property <bool> importing;
-    property <bool> panel: !root.expanded && root.page == 0;
-    property <length> bar: root.panel ? 58px : 99px;
+    property <bool> home: root.page == 0 && !root.project-detail && !root.settings-visible;
+    property <bool> finding;
+    property <length> dock: !root.settings-visible && !root.project-detail ? 56px : 0px;
+    property <length> bar: 43px;
+    property <length> settings-rail: root.width >= 670px ? 155px : 88px;
     in property <bool> loading: true;
+    in-out property <bool> starting: true;
     in property <string> status-message;
+    in property <string> mcp-clients;
+    in-out property <bool> setup-busy;
+    in property <bool> codex-registered;
+    in property <string> setup-note;
+    in-out property <bool> scan-busy;
     in property <bool> android-ready;
     in property <string> android-error;
     in property <string> android-notice;
@@ -53,7 +75,6 @@ export component Portrove inherits Window {
     in property <AndroidDeviceDetails> android-details;
     in property <bool> project-detail;
     in property <ProjectCard> active-project;
-    in property <string> endpoint;
     in property <bool> endpoint-open;
     in property <[Fact]> project-runtime;
     in property <[Fact]> project-metrics;
@@ -90,7 +111,6 @@ export component Portrove inherits Window {
     in property <bool> editor-busy;
     in property <string> editor-error;
     in property <image> editor-icon;
-    in property <string> editor-dashboard-port;
     in property <[string]> editor-avds;
     in property <string> confirm-message;
     in-out property <string> projects-query;
@@ -101,12 +121,17 @@ export component Portrove inherits Window {
     in-out property <int> project-scope;
     in property <int> pin-count;
     in property <int> temporary-count;
-    in property <int> review-count;
+    in property <[Row]> external-rows;
+    in property <string> external-status: "Checking local ports…";
+    out property <bool> show-external: main.visible && !root.loading && root.project-count > 0
+        && root.projects.length == 0 && root.project-scope == 1 && root.projects-query == "";
     property <bool> grid-mode;
+    changed width => { if self.width < 680px { self.grid-mode = false; } }
     in-out property <int> sort-index;
-    property <[string]> sort-options: ["Project order", "Name", "Running first"];
+    property <[string]> sort-options: ["Order added", "Name (A–Z)", "Running first"];
     property <bool> sort-open;
-    changed page => { root.sort-open = false; }
+    property <bool> add-open;
+    changed page => { root.add-open = false; root.settings-open = false; root.sort-open = false; root.workspace-searching = false; }
     property <length> pad: root.width < 425px ? 12px : 20px;
     callback navigate(int);
     callback filter-projects(string, bool, int);
@@ -126,8 +151,9 @@ export component Portrove inherits Window {
         width: parent.width; height: parent.height;
         focus-on-click: false;
         capture-key-pressed(event) => {
-            if (event.text == Key.Escape) { if (root.about-open) { root.about-open = false; } else if (root.sort-open) { root.sort-open = false; } else { root.action("escape"); } return accept; }
-            if (root.about-open || root.tools-title != "" || root.integration-client != "" || root.confirm-message != "") { return reject; }
+            if (root.starting && !root.loading) { root.starting = false; }
+            if (event.text == Key.Escape) { if (root.add-open || root.sort-open) { root.add-open = false; root.sort-open = false; } else if (root.finding && root.home && root.tools-title == "") { main.apply-filter(root.project-scope); root.finding = false; } else if (root.about-open) { root.about-open = false; } else { root.action("escape"); } return accept; }
+            if (root.settings-visible || root.about-open || root.tools-title != "" || root.integration-client != "" || root.confirm-message != "") { return reject; }
             if (!root.editor-open && !root.quick-open && event.modifiers.control && (event.text == "n" || event.text == "N")) {
                 root.action("add"); return accept;
             }
@@ -135,9 +161,9 @@ export component Portrove inherits Window {
                 root.action("quick-search"); return accept;
             }
             if (!root.editor-open && !root.quick-open && event.text == "/"
-                && !search.editing && !workspace.searching) {
-                if (root.page == 0 && !root.project-detail) { search.focus-field(); }
-                else if (root.page == 1 || root.page == 2 || root.page == 4) { workspace.focus-search(); }
+                && !search.editing && !root.workspace-searching) {
+                if (root.page == 0 && !root.project-detail) { root.finding = true; search.focus-field(); }
+                else if (root.page == 1 || root.page == 2 || root.page == 4) { root.search-request += 1; }
                 else { return reject; }
                 return accept;
             }
@@ -145,112 +171,150 @@ export component Portrove inherits Window {
         }
 
     Rectangle {
-        x: 0px; y: 0px; width: parent.width; height: root.bar; background: Palette.chrome;
+        x: 0px; y: 0px; width: parent.width; height: 100px; clip: true;
         Image {
-            x: root.pad; y: 15px; width: 118px; height: 28px;
-            source: @image-url("../../../icons/portrove/portrove-white-lockup.svg"); image-fit: contain;
+            width: 362px; height: 110px;
+            x: (parent.width - self.width) / 2 - 34px; y: -7px;
+            source: Palette.light ? @image-url("dawn.svg") : @image-url("dusk.svg");
+            image-fit: fill;
+        }
+    }
+    Rectangle {
+        x: 0px; y: 0px; width: parent.width; height: root.bar; background: transparent;
+        TouchArea {
+            x: 0px; y: 0px; width: parent.width; height: root.bar;
+            pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.frame-action("move"); } }
+            double-clicked => { root.frame-action("maximize"); }
+        }
+        Rectangle { x: parent.width - 128px; y: 12px; width: 1px; height: 20px; background: Palette.border; }
+        for action[i] in ["minimize", "maximize", "close"]: Rectangle {
+            width: 38px; height: 38px; x: parent.width - (3 - i) * self.width; y: 3px;
+            background: hit.has-hover ? (i == 2 ? #c42b1c : Palette.hover) : transparent;
+            property <color> ink: hit.has-hover && i == 2 ? white : Palette.secondary;
+            if i == 0: Rectangle { width: 11px; height: 1px; background: parent.ink; }
+            if i == 1: Rectangle { width: 11px; height: 11px; border-width: 1px; border-radius: 2px; border-color: parent.ink; }
+            if i == 2: Glyph { width: 17px; height: 17px; source: Art.close; tint: parent.ink; }
+            accessible-role: button; accessible-label: action;
+            accessible-action-default => { root.frame-action(action); }
+            hit := TouchArea { clicked => { root.frame-action(action); } }
+        }
+        Image {
+            x: root.pad; y: 10px; width: 102px; height: 24px;
+            source: @image-url("../../../icons/portrove/portrove-white-lockup.svg"); colorize: Palette.text; image-fit: contain;
         }
         Control {
-            x: parent.width - root.pad - 28px; y: 12px; width: 34px;
+            x: parent.width - 176px; y: 5px; width: 34px;
             label: "Settings"; icon-only: true; glyph: Art.settings; quiet: true;
-            selected: root.page == 5; clicked => { root.navigate(5); }
-        }
-        Control {
-            x: parent.width - root.pad - self.width - 39px; y: 12px; width: 113px;
-            label: root.panel ? "Workspace" : "Quick panel"; label-size: 13px; quiet: true;
-            glyph: Art.overview; has-glyph: true; side-padding: 5px;
-            clicked => { root.action(root.panel ? "workspace" : "panel"); }
-        }
-        Rectangle { y: root.bar - 1px; width: parent.width; height: 1px; background: Palette.line; }
-        if !root.panel: HorizontalLayout {
-            x: root.pad; y: 54px; width: min(parent.width - 2 * root.pad, 640px); height: 45px;
-            alignment: space-between;
-            for page-id in [0, 3, 1, 2, 4]: Rectangle {
-                property <bool> current: root.page == page-id;
-                width: tab-text.preferred-width; height: 45px;
-                HorizontalLayout {
-                    tab-text := HorizontalLayout {
-                        spacing: 5px; height: 36px;
-                        if root.width >= 480px: Glyph {
-                            width: 17px; height: 17px; y: 10px;
-                            source: page-id == 0 ? Art.overview : root.navigation[page-id].glyph;
-                            tint: page-id == 3 ? #40d67a : root.page == page-id ? Palette.text : Palette.muted;
-                        }
-                        Label {
-                            text: page-id == 1 ? "Ports" : root.navigation[page-id].label;
-                            font-size: root.width < 400px ? 12px : 13px; font-weight: 510;
-                            color: root.page == page-id || tab-hit.has-hover ? Palette.text : Palette.muted;
-                        }
-                    }
-                }
-                Rectangle {
-                    x: 0px; y: 43px; height: 2px; width: parent.width; background: Palette.text;
-                    opacity: parent.current ? 1 : 0; animate opacity { duration: 120ms; }
-                }
-                accessible-role: button; accessible-label: root.navigation[page-id].label;
-                accessible-action-default => { root.navigate(page-id); }
-                tab-hit := TouchArea { mouse-cursor: pointer; clicked => { root.navigate(page-id); } }
+            selected: root.settings-visible;
+            clicked => {
+                root.sort-open = false; root.add-open = false;
+                if root.integration-client != "" { root.action("integration:close"); }
+                if (root.page == 5) { root.navigate(0); }
+                else { root.settings-open = !root.settings-open; shortcuts.focus(); if (root.settings-open) { root.action("settings-opened"); } }
             }
+        }
+        if root.project-detail && !root.settings-visible: Control {
+            x: parent.width - 274px; y: 5px; width: 94px; quiet: true; label-size: 13px;
+            glyph: Art.back; has-glyph: true; label: "Projects"; side-padding: 4px;
+            clicked => { root.navigate(0); }
         }
     }
 
     main := Rectangle {
-        visible: root.page == 0 && !root.project-detail;
+        visible: !root.settings-visible && root.page == 0 && !root.project-detail;
+        property <bool> show-temporary: root.temporary-count > 0 || root.project-scope == 3;
         x: 0px; y: root.bar; width: parent.width; height: parent.height - self.y;
         function apply-filter(scope: int) {
             root.project-scope = scope;
             root.projects-query = "";
             root.filter-projects("", scope == 1, root.sort-index);
         }
-        search := Field {
+        if root.project-count > 0: Label {
+            x: root.pad; y: 11px; width: max(0px, find-toggle.x - root.pad - 5px); opacity: root.finding || root.projects-query != "" ? 0 : 1; height: 42px;
+            text: "Projects"; font-size: 26px; font-weight: 650;
+        }
+        find-toggle := Control {
+            x: add-project.x - 78px; y: 16px; width: 34px; quiet: true;
             visible: root.project-count > 0;
-            x: root.pad; y: 16px; width: add-project.x - self.x - 10px;
-            glyph: Art.search; has-glyph: true; hint: "Search projects";
+            label: root.finding || root.projects-query != "" ? "Close search" : "Search projects";
+            glyph: root.finding || root.projects-query != "" ? Art.close : Art.search;
+            icon-only: true;
+            clicked => {
+                if root.finding || root.projects-query != "" { root.finding = false; main.apply-filter(root.project-scope); }
+                else { root.finding = true; search.focus-field(); }
+            }
+        }
+        search := Field {
+            property <length> span:
+                root.finding || root.projects-query != "" ? find-toggle.x - root.pad - 4px : 0px;
+            animate span { duration: 175ms; easing: cubic-bezier(0.2,0.8,0.2,1); }
+            visible: root.project-count > 0 && (root.finding || root.projects-query != "" || self.span > 1px);
+            x: find-toggle.x - self.width - 4px; y: 16px;
+            width: max(2px,self.span); clip: true;
+            hint: "Search projects";
             text <=> root.projects-query;
             edited => { root.filter-projects(self.text, root.project-scope == 1, root.sort-index); }
             accepted => { if (root.projects.length > 0) { root.inspect(root.projects[0].alias); } }
         }
-        if root.projects-query != "": Control {
-            x: search.x + search.width - 33px; y: search.y + 2px; height: 30px; width: 30px;
-            label: "Clear search"; glyph: Art.close; icon-only: true; quiet: true; background: Palette.canvas;
-            clicked => { main.apply-filter(root.project-scope); }
-        }
         add-project := Control {
-            x: parent.width - root.pad - self.width; y: 16px; width: 116px;
-            visible: root.project-count > 0; enabled: !root.importing; label: root.importing ? "Adding…" : "Add project"; label-size: 13px; glyph: Art.add; has-glyph: true;
+            x: parent.width - root.pad - self.width - 30px; y: 16px; width: 117px; primary: true;
+            Rectangle { x: parent.width - 8px; width: 8px; height: parent.height; background: parent.background; }
+            visible: root.project-count > 0; enabled: !root.importing; label: root.importing ? "Adding…" : "Add project"; label-size: 13px; glyph: Art.add; has-glyph: root.width >= 390px; side-padding: 6px;
             clicked => { root.action("add"); }
         }
-        if root.project-count > 0 && root.projects-query == "": HorizontalLayout {
-            x: root.pad - 6px; y: 57px; height: 28px; spacing: 3px;
-            for scope in [0,1,2]: Control {
-                label: scope == 1 ? "Running  " + root.active-count : scope == 2 ? "Pinned  " + root.pin-count : "All  " + root.project-count;
-                width: scope == 1 ? 96px : scope == 2 ? 85px : 66px;
-                quiet: true; height: 28px; side-padding: 8px; label-size: 12.5px;
+        if root.project-count > 0: Control {
+            x: add-project.x + add-project.width - 4px; y: 16px; width: 34px;
+            primary: true; icon-only: true; label: "More ways to add"; glyph: Art.chevron;
+            Rectangle { x: 0px; width: 8px; height: parent.height; background: parent.background; }
+            Rectangle { x: 1px; width: 1px; height: 18px; background: Palette.muted; }
+            clicked => { root.add-open = true; }
+        }
+        property <bool> filters: root.project-count > 4 || main.show-temporary || root.project-scope != 0 || root.pin-count > 0;
+        if root.project-count > 0 && root.projects-query == "" && main.filters: HorizontalLayout {
+            x: root.pad; y: 79px; height: 28px; spacing: 3px;
+            width: min(main.show-temporary ? 410px : 300px, parent.width - 2 * root.pad);
+            for scope in (main.show-temporary ? [0,1,2,3] : [0,1,2]): Control {
+                label: scope == 1 ? "Running  " + root.running-projects : scope == 2 ? "Pinned  " + root.pin-count :
+                       scope == 3 ? (root.width < 465px ? "Temporary" : "Temporary  " + root.temporary-count) : "All  " + root.project-count;
+                horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
+                quiet: true; height: 28px; side-padding: 1px; label-size: root.width < 400px ? 11.5px : 13px;
                 tint: root.project-scope == scope ? Palette.text : Palette.muted;
-                background: root.project-scope == scope ? #303030 : transparent;
+                background: root.project-scope == scope ? Palette.selected : transparent;
                 clicked => { main.apply-filter(scope); }
             }
         }
         if root.project-count > 0 && root.projects-query != "": Label {
-            x: root.pad; y: 57px; height: 28px; text: root.projects.length + " matches across all projects";
+            x: root.pad; y: 79px; height: 28px; text: root.projects.length + " matches across all projects";
             color: Palette.muted; font-size: 12.5px;
         }
         Control {
-            x: parent.width - root.pad - 28px; y: 54px; width: 34px; quiet: true;
-            visible: root.project-count > 0; label: "View and sort"; icon-only: true; glyph: Art.more;
-            clicked => { root.sort-open = !root.sort-open; }
+            x: add-project.x - 39px; y: 16px;
+            width: 34px; quiet: true; visible: root.project-count > 0;
+            label: "Sort projects"; selected: root.sort-open;
+            Tooltip { text: @markdown("Sort projects"); }
+            Path {
+                width: 16px; height: 15px; stroke: Palette.text; stroke-width: 1.4px;
+                commands: "M 0 1 H 11 M 0 6 H 8 M 0 11 H 5 M 14 1 V 14 M 10 10 L 14 14 L 18 10";
+            }
+            clicked => { root.sort-open = true; }
         }
         list := ListView {
-            x: root.pad - 8px; y: 92px; width: parent.width - 2 * self.x; height: parent.height - self.y - 45px;
-            visible: root.panel || !root.grid-mode;
+            x: root.pad - 8px; y: main.filters || root.projects-query != "" ? 115px : 83px;
+            width: parent.width - 2 * self.x; height: parent.height - self.y - max(45px,root.dock);
+            visible: !root.grid-mode;
             horizontal-scrollbar-policy: always-off; vertical-scrollbar-policy: as-needed;
-            for project in root.projects: ProjectLine {
+            for project in (list.visible ? root.projects : []): ProjectLine {
                 project: project; dense: root.compact-rows;
                 inspect => { root.inspect(project.alias); }
                 action(key) => { root.action(key); }
             }
         }
-        if !root.panel && root.grid-mode: Flickable {
+        if root.project-count > 0 && root.width >= 680px: Control {
+            x: find-toggle.x - 39px; y: 16px; visible: !root.finding && root.projects-query == ""; width: 34px; quiet: true; icon-only: true; glyph: Art.overview;
+            label: root.grid-mode ? "List view" : "Grid view"; selected: root.grid-mode;
+            clicked => { root.grid-mode = !root.grid-mode; }
+        }
+        if root.grid-mode: Flickable {
             x: list.x; y: list.y; width: list.width; height: list.height;
             content-width: self.width; content-height: grid.height;
             grid := Rectangle {
@@ -267,84 +331,120 @@ export component Portrove inherits Window {
                 }
             }
         }
-        if root.projects.length == 0: VerticalLayout {
+        if root.project-count == 0 && !root.loading: Rectangle {
+            width: min(336px, parent.width - 36px); height: 260px;
+            y: (parent.height - 45px - self.height) / 2;
+            Glyph { x: (parent.width - 32px) / 2; y: 28px; width: 32px; height: 32px; source: Art.folder; tint: Palette.secondary; }
+            Label {
+                y: 75px; width: parent.width; height: 32px; horizontal-alignment: center;
+                text: "Add your first project"; font-size: 23px; font-weight: 620;
+            }
+            Label {
+                y: 112px; width: parent.width; height: 46px; horizontal-alignment: center;
+                text: "Drop a folder here or choose one below. Review the start command before it runs.";
+                wrap: word-wrap; color: Palette.secondary; font-size: 14px;
+            }
+            Control {
+                y: 176px; width: 184px; height: 38px; primary: true; enabled: !root.importing;
+                label: root.importing ? "Checking folder…" : "Choose folder"; label-size: 14px;
+                glyph: Art.folder; has-glyph: true; clicked => { root.action("add"); }
+            }
+            Control {
+                x: 0px; y: 222px; width: parent.width / 2; label: "Add manually"; label-size: 13px;
+                quiet: true; glyph: Art.edit; has-glyph: true; clicked => { root.action("manual-add"); }
+            }
+            Control {
+                x: parent.width / 2; y: 222px; width: parent.width / 2; quiet: true; enabled: !root.importing;
+                label: "Find running apps"; label-size: 13px; tint: Palette.secondary; glyph: Art.search; has-glyph: true;
+                clicked => { root.action("tools:discover"); }
+            }
+        }
+        if root.show-external: Rectangle {
+            x: root.pad; width: parent.width - 2 * self.x;
+            y: list.y + 4px;
+            height: parent.height - self.y - 56px;
+            Label {
+                x: 0px; y: 0px; height: 34px; width: parent.width;
+                text: "Local services"; font-size: 19px; font-weight: 600;
+            }
+            Label {
+                y: 40px; height: 44px; width: parent.width; wrap: word-wrap;
+                color: Palette.muted; font-size: 13px; vertical-alignment: top;
+                text: root.external-rows.length > 0 ? "These ports are in use outside Portrove. Check which project folders they may belong to." :
+                    "Add a project folder to save its start command. You decide when to start it.";
+            }
+            if root.external-rows.length > 0: ListView {
+                y: 88px; height: parent.height - self.y - 48px;
+                width: parent.width; horizontal-scrollbar-policy: always-off;
+                for item in root.external-rows: Rectangle {
+                    height: 56px;
+                    Rectangle { y: 0px; height: 1px; background: Palette.line; }
+                    Label { x: 0px; y: 7px; width: parent.width - 106px; height: 22px; text: item.title; font-weight: 560; }
+                    Label { x: 0px; y: 29px; width: parent.width - 106px; height: 19px; text: item.subtitle; font-size: 13px; color: Palette.muted; }
+                    Label { x: parent.width - 102px; width: 96px; horizontal-alignment: right; text: item.detail; color: Palette.secondary; font-size: 13px; }
+                }
+            }
+            if root.external-rows.length == 0: Label {
+                y: 92px; height: 48px; text: root.external-status; font-size: 14px; color: Palette.secondary; wrap: word-wrap;
+            }
+            if root.external-rows.length > 0: Control {
+                x: 0px; y: parent.height - 36px; width: 162px; label: "Find project folders";
+                clicked => { root.action("tools:discover"); }
+            }
+        }
+        if root.projects.length == 0 && !root.show-external && (root.loading || root.project-count > 0): VerticalLayout {
             x: root.pad; width: parent.width - 2 * root.pad;
-            y: root.project-count == 0 ? 0px : list.y;
+            y: list.y;
             height: parent.height - self.y - 46px; alignment: center; spacing: 10px;
             Label {
                 horizontal-alignment: center; font-weight: 600; font-size: 19px; height: 28px;
                 text: root.loading ? "Loading projects…" : root.importing ? "Checking folder…" :
-                      root.project-count == 0 ? "Add your first project" : root.projects-query != "" ? "No matching projects" :
+                      root.projects-query != "" ? "No matching projects" :
                       root.project-scope == 1 ? "Nothing running" : root.project-scope == 2 ? "No pinned projects" : "No temporary runs";
-            }
-            if !root.loading && root.project-count == 0: Label {
-                horizontal-alignment: center; color: Palette.muted; font-size: 14px; wrap: word-wrap; height: 48px;
-                text: "Choose the folder where your code lives.\nYou decide when to run it.";
             }
             if !root.loading: HorizontalLayout {
                 height: 36px; alignment: center;
                 Control {
-                    width: 163px; label: root.project-count == 0 ? "Choose folder" : "Show all projects";
-                    glyph: Art.folder; has-glyph: root.project-count == 0; primary: true; enabled: !root.importing;
-                    clicked => { if (root.project-count == 0) { root.action("add"); } else { main.apply-filter(0); } }
+                    width: 163px; label: "Show all projects"; primary: true;
+                    clicked => { main.apply-filter(0); }
                 }
             }
         }
-        Rectangle {
-            y: parent.height - 45px; width: parent.width; height: 45px; background: Palette.chrome;
-            Rectangle { y: 0px; width: parent.width; height: 1px; background: Palette.line; }
-            Control {
-                x: root.pad - 8px; y: 6px; width: 86px; label: root.review-count > 0 ? "Review " + root.review-count : "Review"; label-size: 13px;
-                quiet: true; glyph: Art.clock; has-glyph: root.review-count == 0; tint: root.review-count > 0 ? Palette.orange : Palette.secondary; side-padding: 5px;
-                clicked => { root.action("tools:review"); }
-            }
-            if root.project-count > 0 && root.active-count > 0: Control {
-                x: root.pad + 80px; y: 6px; width: min(240px, parent.width - 242px); label-size: 12.5px;
-                quiet: true; tint: Palette.secondary; side-padding: 8px;
-                label: root.active-count + " running" + (root.width >= 412px ? "  ·  " + root.ram : "") + (root.width >= 480px ? "  ·  " + root.cpu + " CPU" : "");
-                clicked => { root.navigate(2); }
-            }
-            Control {
-                x: parent.width - root.pad - self.width + 6px; y: 6px; width: 132px; label-size: 13px; quiet: true;
-                label: root.temporary-count > 0 ? root.temporary-count + " temporary" : "AI assistants";
-                glyph: root.temporary-count > 0 ? Art.clock : Art.plug; has-glyph: true;
-                clicked => { if (root.temporary-count > 0) { main.apply-filter(root.project-scope == 3 ? 0 : 3); } else { root.action("connect"); } }
-            }
-        }
-        if root.sort-open: Rectangle {
-            TouchArea { clicked => { root.sort-open = false; } }
+        if root.sort-open || root.add-open: Rectangle {
+            TouchArea { clicked => { root.sort-open = false; root.add-open = false; } }
             Rectangle {
-                x: parent.width - self.width - root.pad; y: 88px; width: 160px; height: 212px;
-                border-radius: 8px; border-width: 1px; border-color: Palette.border; background: Palette.surface;
-                Control {
-                    x: 5px; y: 4px; width: 150px; label: root.panel ? "Add manually" : root.grid-mode ? "List view" : "Grid view"; quiet: true;
-                    clicked => { if root.panel { root.action("manual-add"); } else { root.grid-mode = !root.grid-mode; } root.sort-open = false; }
-                }
-                Control {
-                    x: 5px; y: 174px; width: 150px; label: "About Portrove"; quiet: true;
-                    clicked => { root.sort-open = false; root.about-open = true; }
-                }
-                for option[index] in root.sort-options: Control {
-                    x: 5px; y: 38px + index * 34px; width: 150px;
-                    label: option; quiet: true; selected: index == root.sort-index;
+                x: root.sort-open ? add-project.x - self.width - 5px : parent.width - self.width - root.pad;
+                y: 56px;
+                width: 172px; height: root.sort-open ? 138px : 80px;
+                border-radius: 9px; border-width: 1px; border-color: Palette.border; background: Palette.surface;
+                if root.sort-open: Label { x: 16px; y: 7px; height: 20px; text: "Sort by"; font-size: 12px; color: Palette.muted; }
+                for option[index] in (root.sort-open ? root.sort-options : ["Add manually", "Find running apps"]): Control {
+                    x: 6px; y: (root.sort-open ? 30px : 6px) + index * 34px; width: 160px;
+                    label: option; quiet: true; centered: false; label-size: 13px;
+                    glyph: index == 0 ? Art.edit : Art.search; has-glyph: root.add-open;
+                    selected: root.sort-open && index == root.sort-index;
+                    if root.sort-open && index == root.sort-index: Label { x: parent.width - 24px; text: "✓"; font-size: 13px; }
                     clicked => {
-                        root.sort-index = index; root.sort-open = false;
-                        root.filter-projects(search.text, root.project-scope == 1, root.sort-index);
+                        if root.sort-open {
+                            root.sort-index = index; root.sort-open = false;
+                            root.filter-projects(search.text, root.project-scope == 1, index);
+                        } else {
+                            root.add-open = false;
+                            root.action(index == 0 ? "manual-add" : "tools:discover");
+                        }
                     }
-                }
-                Control {
-                    x: 5px; y: 140px; width: 150px; label: "Open ports"; quiet: true;
-                    clicked => { root.sort-open = false; root.navigate(1); }
                 }
             }
         }
     }
 
-    workspace := Workspace {
-        visible: root.page == 1 || root.page == 2 || root.page == 4;
+    if root.page == 1 || root.page == 2 || root.page == 4: Workspace {
+        visible: !root.settings-visible;
+        search-request: root.search-request;
+        searching <=> root.workspace-searching;
         x: 0px; y: root.bar;
-        width: parent.width - self.x; height: parent.height - self.y;
-        window-width: root.width;
+        width: parent.width - self.x; height: parent.height - self.y - root.dock;
+        window-width: root.width; page-index: root.page;
         rows: root.rows; selected-key: root.selected-key; heading: root.heading; summary: root.summary;
         table-sections: root.table-sections; detail-open: root.detail-open;
         show-refresh: root.page == 4; refresh-glyph: Art.refresh;
@@ -365,9 +465,10 @@ export component Portrove inherits Window {
     }
 
     if root.page == 3: AndroidPage {
+        visible: !root.settings-visible;
         x: 0px; y: root.bar;
-        width: parent.width - self.x; height: parent.height - self.y;
-        inset: root.pad; top-inset: root.width <= 640px ? 20px : root.width <= 1120px ? 28px : 32px;
+        width: parent.width - self.x; height: parent.height - self.y - root.dock;
+        inset: root.pad; top-inset: 15px;
         compact-table: root.compact-rows;
         ready: root.android-ready; error-text: root.android-error; notice: root.android-notice;
         devices: root.android-devices; avds: root.android-avds;
@@ -375,11 +476,29 @@ export component Portrove inherits Window {
         action(key, value) => { root.android-action(key, value); }
     }
 
+    if root.dock > 0px: Rectangle {
+        x: 0px; y: parent.height - root.dock; width: parent.width; height: root.dock;
+        background: Palette.chrome;
+        Rectangle { x: 0px; y: 0px; height: 1px; width: parent.width; background: Palette.line; }
+        HorizontalLayout {
+            x: 8px; width: parent.width - 16px; height: 34px; spacing: 3px;
+            for tab in [0,1,2,3,4]: Control {
+                horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
+                label: tab == 1 ? "Ports" : root.navigation[tab].label;
+                glyph: root.navigation[tab].glyph; has-glyph: true; icon-size: 18px;
+                label-size: root.width < 490px ? 11.5px : 12.5px; side-padding: 1px; quiet: true;
+                selected: root.page == tab; tint: self.selected ? Palette.text : Palette.muted;
+                clicked => { root.navigate(tab); }
+            }
+        }
+    }
+
     if root.page == 0 && root.project-detail: ProjectDetail {
+        visible: !root.settings-visible;
         x: 0px; y: root.bar;
         width: parent.width - self.x; height: parent.height - self.y;
         project: root.active-project; tab: root.selected-key;
-        endpoint: root.endpoint; openable: root.endpoint-open;
+        openable: root.endpoint-open; scan-busy: root.scan-busy;
         runtime: root.project-runtime; metrics: root.project-metrics; environment: root.project-environment;
         stack-summary: root.stack-summary; git-summary: root.git-summary; sections: root.table-sections;
         log-text: root.log-text; log-ready: root.detail-kind == "log"; log-available: root.log-available;
@@ -389,18 +508,32 @@ export component Portrove inherits Window {
         action(key) => { root.action(key); }
     }
 
-    if root.page == 5: SettingsPage {
-        x: 0px; y: root.bar;
-        width: parent.width - self.x; height: parent.height - self.y;
-        state: root.settings-state; plug-icon: Art.plug; folder-icon: Art.folder; chevron-icon: Art.chevron;
-        action(key) => { root.action(key); }
+    if root.settings-visible: Rectangle {
+        x: 0px; y: root.bar; width: parent.width; height: parent.height - self.y;
+        TouchArea {}
+        SettingsPage {
+            rail: root.settings-rail;
+            x: 0px; y: 0px; width: parent.width; height: parent.height;
+            state: root.settings-state; plug-icon: Art.plug; folder-icon: Art.folder; chevron-icon: Art.chevron;
+            connecting: root.integration-client != "";
+            action(key) => {
+                if key == "about" { root.about-open = true; }
+                else if key == "dismiss" {
+                    root.action("integration:close");
+                    root.settings-open = false;
+                    if root.page == 5 { root.navigate(0); }
+                } else { root.action(key); }
+            }
+        }
     }
 
     if root.integration-client != "": IntegrationDialog {
-        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        embedded: root.settings-visible;
+        x: self.embedded ? root.settings-rail + 28px : 0px; y: self.embedded ? root.bar + 78px : 0px; width: parent.width - self.x - (self.embedded ? 16px : 0px); height: parent.height - self.y;
+        registered: root.codex-registered; connected: root.mcp-clients; setup-busy: root.setup-busy; setup-note: root.setup-note;
         client: root.integration-client; prompt: root.integration-prompt; config: root.integration-config;
         plug-icon: Art.plug; copy-icon: Art.copy;
-        close-icon: Art.close; manual-icon: Art.right;
+        close-icon: Art.close;
         action(key) => { root.action("integration:" + key); }
     }
 
@@ -443,7 +576,7 @@ export component Portrove inherits Window {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
         data <=> root.editor-data; preview: root.editor-preview; busy: root.editor-busy;
         error-text: root.editor-error; editing: root.editing; avds: root.editor-avds;
-        icon-preview: root.editor-icon; dashboard-port: root.editor-dashboard-port;
+        icon-preview: root.editor-icon;
         action(key, value) => { root.edit-action(key, value); }
     }
     if root.about-open: Rectangle {
@@ -463,6 +596,7 @@ export component Portrove inherits Window {
     }
     if root.tools-title != "": ToolsSheet {
         width: parent.width; height: parent.height;
+        reviewing: root.reviewing-import; can-start: root.can-start-import;
         qr: root.tools-qr; title: root.tools-title; subtitle: root.tools-subtitle; rows: root.tools-rows;
         busy: root.tools-busy; back: root.tools-back;
         action(key) => { root.action("tools:" + key); }
@@ -480,16 +614,54 @@ export component Portrove inherits Window {
             Control { x: parent.width - 108px; y: 119px; width: 88px; label: "Confirm"; primary: true; clicked => { root.action("confirm"); } }
         }
     }
+    if root.starting && root.status-message == "" && root.confirm-message == "": Startup {
+        width: parent.width; height: parent.height;
+        page: root.page; loading: root.loading;
+        projects: root.project-count; runs: root.active-count;
+        dismissed => { root.starting = false; }
+    }
     if root.status-message != "": Rectangle {
-        x: max(12px, parent.width - self.width - 24px); y: parent.height - self.height - 12px;
-        width: min(424px, parent.width - 24px); height: max(37px, min(100px, message.preferred-height + 14px));
-        background: Palette.surface; border-color: Palette.border; border-width: 1px; border-radius: 6px;
-        message := Label { x: 10px; width: parent.width - 42px; height: parent.height; text: root.status-message; wrap: word-wrap; color: Palette.secondary; font-size: 13px; }
-        Label { x: parent.width - 25px; width: 20px; height: parent.height; text: "×"; color: Palette.secondary; font-size: 18px; }
-        TouchArea { mouse-cursor: pointer; clicked => { root.action("dismiss"); } }
+        property <bool> shown;
+        init => { self.shown = true; }
+        property <string> toast: root.status-message;
+        changed toast => { self.shown = true; lifetime.restart(); }
+        lifetime := Timer { interval: 5200ms; triggered => { parent.shown = false; } }
+        Timer { interval: 190ms; running: !parent.shown; triggered => { root.action("dismiss"); } }
+        opacity: self.shown ? 1 : 0;
+        animate opacity { duration: 145ms; easing: ease-out; }
+        animate y { duration: 190ms; easing: cubic-bezier(0.2,0.8,0.2,1); }
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - root.dock - (self.shown ? 14px : 3px);
+        width: min(parent.width - 40px, max(212px, min(416px, measure.preferred-width + 84px)));
+        height: max(46px, message.preferred-height + 22px);
+        background: Palette.surface; border-color: Palette.border; border-width: 1px; border-radius: 12px;
+        drop-shadow-blur: 14px; drop-shadow-offset-y: 3px; drop-shadow-color: #00000042;
+        measure := Text { visible: false; text: root.status-message; font-size: 13px; font-family: "Geist"; }
+        Glyph { x: 14px; width: 16px; height: 16px; source: root.status-message.ends-with("copied.") ? Art.copy : Art.logs; tint: Palette.secondary; }
+        message := Label { x: 40px; width: parent.width - 80px; height: self.preferred-height; text: root.status-message; wrap: word-wrap; color: Palette.text; font-size: 13px; }
+        Control { x: parent.width - 36px; width: 28px; height: 28px; icon-only: true; glyph: Art.close; quiet: true; label: "Dismiss"; clicked => { root.action("dismiss"); } }
     }
     }
 
+    if root.dragging-folder && root.can-drop: Rectangle {
+        background: #00000099;
+        Rectangle {
+            width: parent.width - 36px; height: parent.height - 36px; border-radius: 12px;
+            background: Palette.surface; border-color: Palette.accent; border-width: 1px;
+            Label { text: "Drop a project folder to review it"; font-weight: 600; }
+        }
+    }
+    for edge[i] in [0,1,2,3,5,6,7,8]: TouchArea {
+        property <int> edge-col: mod(edge,3);
+        property <int> edge-row: floor(edge / 3);
+        x: self.edge-col == 0 ? 0px : self.edge-col == 1 ? 5px : parent.width - 5px;
+        y: self.edge-row == 0 ? 0px : self.edge-row == 1 ? 5px : parent.height - 5px;
+        width: self.edge-col == 1 ? parent.width - 10px : 5px;
+        height: self.edge-row == 1 ? parent.height - 10px : 5px;
+        mouse-cursor: self.edge-row == 1 ? ew-resize : self.edge-col == 1 ? ns-resize :
+            self.edge-col == self.edge-row ? nwse-resize : nesw-resize;
+        pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.resize-edge(i); } }
+    }
     public function focus-quick() { quick-field.focus-field(); }
     public function focus-shortcuts() { shortcuts.focus(); }
 }

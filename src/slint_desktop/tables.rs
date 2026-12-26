@@ -104,9 +104,6 @@ impl App {
         width: i32,
     ) -> Command {
         let mut command = self.command(key, label);
-        if key != "copy" {
-            command.glyph = Default::default();
-        }
         command.quiet = quiet;
         command.width = width;
         command
@@ -139,11 +136,18 @@ impl App {
                 let rows = values(&self.overview()["ports"])
                     .filter_map(|port| {
                         let key = format!("{}|{}", address(port), port["pid"]);
-                        let source = if port["managed"] == true {
+                        let owner_alias = if port["managed"] == true {
                             values(&self.overview()["runs"])
                                 .find(|run| values(&run["pids"]).any(|pid| pid == &port["pid"]))
-                                .map(|run| project_name(&run["alias"]))
-                                .unwrap_or_else(|| "Portrove".into())
+                                .and_then(|run| run["alias"].as_str())
+                                .filter(|alias| !self.project(alias).is_null())
+                        } else {
+                            None
+                        };
+                        let source = if let Some(alias) = owner_alias {
+                            display(&self.project(alias)["name"])
+                        } else if port["managed"] == true {
+                            "Portrove".into()
                         } else {
                             "External".into()
                         };
@@ -155,14 +159,38 @@ impl App {
                             source.clone(),
                         ];
                         (visible.contains(&key) && matches(&cells)).then(|| {
-                            let title = format!(":{}    {}", cells[0], cells[2]);
-                            let subtitle =
-                                format!("{}   ·   PID {}   ·   {}", cells[1], cells[3], source);
-                            let mut listener = row(
-                                key,
-                                cells,
-                                vec![self.inventory_command("copy", "Copy endpoint", true, 138)],
-                            );
+                            let owner = if port["managed"] != true {
+                                &cells[2]
+                            } else {
+                                &source
+                            };
+                            let title = if port["managed"] == true {
+                                owner.clone()
+                            } else {
+                                format!("{owner}  ·  External")
+                            };
+                            let subtitle = if port["managed"] == true {
+                                format!("{}   ·   {}", address(port), cells[2])
+                            } else {
+                                address(port)
+                            };
+                            let mut actions = Vec::new();
+                            if let Some(alias) = owner_alias {
+                                actions.push(self.inventory_command(
+                                    &format!("quick-select:project:{alias}"),
+                                    "Project",
+                                    false,
+                                    91,
+                                ));
+                            }
+                            actions.push(self.inventory_command(
+                                "copy",
+                                "Copy address",
+                                false,
+                                124,
+                            ));
+                            let mut listener = row(key, cells, actions);
+                            listener.annotation = address(port).into();
                             listener.headline = title.into();
                             listener.subtitle = subtitle.into();
                             listener
@@ -193,13 +221,13 @@ impl App {
                     },
                     Vec::new(),
                 );
-                ports.action_width = if self.mode() { 250 } else { 261 };
+                ports.action_width = 266;
                 ports.row_action_height = 30;
                 vec![ports]
             }
             Page::Processes => {
                 let runs = &self.overview()["runs"];
-                let rows = values(runs)
+                let mut rows: Vec<_> = values(runs)
                     .filter_map(|run| {
                         let cells = vec![
                             project_name(&run["alias"]),
@@ -220,41 +248,68 @@ impl App {
                         {
                             return None;
                         }
-                        let commands = vec![self.inventory_command("stop", "Stop", false, 55)];
+                        let mut commands = Vec::new();
+                        let temporary = run["expires_in"].is_u64();
+                        if temporary {
+                            commands.push(self.inventory_command("keep", "Keep", true, 76));
+                        }
+                        commands.push(self.inventory_command("stop", "Stop", false, 84));
                         let title = cells[0].clone();
-                        let subtitle = format!(
-                            "{} CPU   ·   {}   ·   {}   ·   {}",
-                            cells[3], cells[4], cells[5], cells[1]
-                        );
+                        let reason = if temporary {
+                            super::view::stop_time(run)
+                        } else if run["age"].as_u64().unwrap_or_default() >= 7200 {
+                            "Running for 2h+".into()
+                        } else {
+                            String::new()
+                        };
+                        let subtitle = if reason.is_empty() {
+                            format!("Started by {}", super::view::run_source(run))
+                        } else {
+                            format!("{}   ·   {reason}", super::view::run_source(run))
+                        };
                         let pids = format!("PIDs  {}", cells[2]);
                         let mut managed = row(text(&run["id"]), cells, commands);
                         managed.headline = title.into();
                         managed.subtitle = subtitle.into();
                         managed.annotation = pids.into();
+                        managed.trailing = reason.into();
                         managed.link_action = "open-project".into();
                         Some(managed)
                     })
                     .collect();
-                let mut sections = vec![section(
-                    "Managed runs",
-                    &[
-                        ("Project", 171, false),
-                        ("Source", 101, false),
-                        ("PIDs", 249, true),
-                        ("CPU", 77, false),
-                        ("Memory", 110, false),
-                        ("Uptime", 93, false),
-                    ],
-                    rows,
-                    if query.is_empty() {
-                        "No Portrove runs are active."
-                    } else {
-                        "No managed runs match your search."
-                    },
-                    Vec::new(),
-                )];
-                sections[0].action_width = 107;
-                sections[0].row_action_height = 34;
+                rows.sort_by_key(|row| row.trailing.is_empty());
+                let review = rows
+                    .iter()
+                    .take_while(|row| !row.trailing.is_empty())
+                    .count();
+                let regular = rows.split_off(review);
+                let managed_section = |title: &str, rows| {
+                    section(
+                        title,
+                        &[
+                            ("Project", 171, false),
+                            ("Source", 101, false),
+                            ("PIDs", 249, true),
+                            ("CPU", 77, false),
+                            ("Memory", 110, false),
+                            ("Uptime", 93, false),
+                        ],
+                        rows,
+                        if query.is_empty() {
+                            "No Portrove runs are active."
+                        } else {
+                            "No managed runs match your search."
+                        },
+                        Vec::new(),
+                    )
+                };
+                let mut sections = Vec::new();
+                if review > 0 {
+                    sections.push(managed_section("Needs review", rows));
+                }
+                if !regular.is_empty() || review == 0 {
+                    sections.push(managed_section("Running now", regular));
+                }
                 if self.mode() {
                     let managed: std::collections::BTreeSet<_> = values(runs)
                         .flat_map(|run| values(&run["pids"]))
@@ -283,7 +338,7 @@ impl App {
                                 source.into(),
                             ];
                             matches(&cells[..3]).then(|| {
-                                let title = format!("{}    {}", cells[0], cells[3]);
+                                let title = cells[0].clone();
                                 let subtitle = format!(
                                     "PID {}   ·   Parent {}   ·   {}",
                                     cells[1], cells[2], source
@@ -307,7 +362,7 @@ impl App {
                         ],
                         rows,
                         "No matching processes found.",
-                        vec![self.inventory_command("refresh", "Refresh", false, 70)],
+                        vec![self.inventory_command("refresh", "Refresh", false, 106)],
                     ));
                 }
                 sections
@@ -325,18 +380,24 @@ impl App {
                         if !matches(&cells) {
                             return None;
                         }
-                        let mut commands = vec![self.command("logs", "Log")];
+                        let mut commands = vec![self.inventory_command("logs", "Logs", false, 80)];
                         let alias = text(&run["alias"]);
                         let project = self.project(alias);
                         if self.project_run(alias).is_null()
                             && (!text(&project["command"]).is_empty() || project["avd"].is_string())
                         {
-                            commands.push(self.command("retry", "Run again"));
+                            commands.push(self.inventory_command("retry", "Run again", false, 110));
                         }
                         let title = cells[0].clone();
                         let subtitle = format!(
-                            "{}   ·   {}   ·   {}   ·   {}",
-                            cells[2], cells[1], cells[3], cells[4]
+                            "{}   ·   {}   ·   {}{}",
+                            cells[2],
+                            cells[1],
+                            cells[3],
+                            run["port"]
+                                .as_u64()
+                                .map(|port| format!("   ·   :{port}"))
+                                .unwrap_or_default()
                         );
                         let mut row = row(text(&run["id"]), cells, commands);
                         row.headline = title.into();
@@ -360,10 +421,15 @@ impl App {
                         ("Port", 11, true),
                     ],
                     rows,
-                    "No matching runs.",
+                    if query.is_empty() {
+                        "Start a project to see its history here."
+                    } else {
+                        "No matching runs."
+                    },
                     Vec::new(),
                 );
                 activity.action_title = "Actions".into();
+                activity.action_width = 226;
                 vec![activity]
             }
             _ => Vec::new(),

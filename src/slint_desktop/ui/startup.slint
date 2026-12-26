@@ -1,0 +1,70 @@
+import { Label, Palette } from "controls.slint";
+
+component StartupLine inherits Rectangle {
+    in property <string> message;
+    in property <float> reveal;
+    in property <float> pulse;
+    in property <bool> ready;
+    height: 30px;
+    opacity: root.reveal;
+    Rectangle {
+        x: (parent.width - caption.preferred-width - 16px) / 2; y: 12px; width: 6px; height: 6px; border-radius: 3px;
+        background: root.ready ? Palette.green : Palette.accent;
+        opacity: root.ready ? 1 : 0.55 + 0.45 * root.pulse;
+    }
+    caption := Label {
+        x: (parent.width - self.preferred-width + 16px) / 2; y: 6px * (1 - root.reveal); height: parent.height; width: parent.width - self.x;
+        text: root.message; font-size: 14px; color: Palette.secondary;
+    }
+}
+
+// The first overview contains both projects and runs. Reveal the two results
+// together as soon as it arrives, without scheduling additional requests.
+export component Startup inherits Rectangle {
+    in property <bool> loading;
+    in property <int> projects;
+    in property <int> runs;
+    in property <int> page;
+    callback dismissed();
+    private property <duration> started;
+    private property <duration> elapsed: animation-tick() - root.started;
+    private property <float> sweep: mod(root.elapsed / 1100ms, 1);
+    init => { root.started = animation-tick(); }
+    background: Palette.canvas;
+    opacity: root.loading ? 1 : 0;
+    animate opacity { delay: 360ms; duration: 220ms; easing: ease-in-out; }
+    Timer {
+        interval: 590ms; running: !root.loading;
+        triggered => { root.dismissed(); }
+    }
+    TouchArea { clicked => { if (!root.loading) { root.dismissed(); } } }
+    Rectangle {
+        width: 220px; height: root.page == 0 ? 154px : 184px;
+        Image {
+            x: (parent.width - self.width) / 2; y: 0px; width: 168px; height: 40px;
+            source: @image-url("../../../icons/portrove/portrove-white-lockup.svg");
+            colorize: Palette.text; image-fit: contain;
+        }
+        Rectangle {
+            x: 0px; y: 63px; height: 2px; width: parent.width;
+            background: Palette.line; clip: true;
+            Rectangle {
+                width: root.loading ? 76px : parent.width; height: parent.height;
+                x: root.loading ? (parent.width + self.width) * root.sweep - self.width : 0px;
+                background: root.loading ? Palette.accent : Palette.green;
+            }
+        }
+        for line in (root.page == 0 ? 2 : 3): StartupLine {
+            x: 0px; y: 84px + line * 30px; width: parent.width;
+            reveal: clamp((root.elapsed - line * 85ms) / 170ms, 0, 1);
+            pulse: abs(2 * root.sweep - 1);
+            ready: !root.loading;
+            message: line == 0 ? (root.loading ? "Loading saved projects…" :
+                    root.projects == 0 ? "Ready for your first project" : root.projects + (root.projects == 1 ? " project loaded" : " projects loaded"))
+                : line == 1 ? (root.loading ? "Checking running apps…" :
+                    root.runs == 0 ? "No managed apps running" : root.runs + (root.runs == 1 ? " app running" : " apps running"))
+                : !root.loading ? "Workspace ready" : root.page == 1 ? "Reading local ports…" :
+                    root.page == 2 ? "Checking processes…" : root.page == 3 ? "Finding Android devices…" : "Loading recent activity…";
+        }
+    }
+}

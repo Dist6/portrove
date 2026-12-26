@@ -19,7 +19,7 @@ Reports are reviewed privately. The maintainer may request a smaller reproductio
 
 ## Supported code
 
-Portrove is distributed as source. Security fixes target the latest `main` branch. Older commits and personal builds have no separate patch stream. To check which revision you built, run `git rev-parse HEAD` in the repository. There is no official signed binary or automatic update channel.
+Source builds and unsigned Windows beta packages share the same security reporting channel. Security fixes target the latest `main` branch. Older commits and personal builds have no separate patch stream. To check which revision you built, run `git rev-parse HEAD` in the repository. There is no official signed binary or automatic update channel.
 
 ## Local trust boundaries
 
@@ -27,8 +27,8 @@ Portrove is distributed as source. Security fixes target the latest `main` branc
 | --- | --- |
 | Project commands | Commands run as your Windows account. Review the command, package scripts and linked services before starting an unfamiliar project. Process grouping helps clean up runs and provides no sandbox. |
 | Network | Keep the supervisor on loopback. Never forward its control endpoint through a tunnel or reverse proxy. A service listening on all interfaces may be reachable from other devices. |
-| Assistants | Grant MCP access only to clients you trust. They can inspect project details, read logs and launch configured commands. Review active runs after disconnecting a client. |
+| Assistants | Grant MCP access only to clients you trust. They can inspect project details, read logs and launch configured commands. Verify the executable and data directory before granting access. Removing a Codex registration affects future connections. Restart the client and review active runs after disconnecting. |
 | Local data | The default profile lives under `%LOCALAPPDATA%\Portrove\data`. Keep it out of Git and public support threads. Logs can contain application secrets. |
-| External requests | **Latest** sends the selected package name to the public npm registry. Avoid checking private package names. |
+| External requests | **Latest** sends the selected name to the public npm registry. **Check for updates** sends all recognized Node package names from the project in batches. Skip these checks for private dependencies. |
 
 Review the [contribution checks](CONTRIBUTING.md#choose-your-checks) before changing process ownership, local routing or assistant permissions.

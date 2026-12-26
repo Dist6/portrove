@@ -1,6 +1,6 @@
 {
   "name": "portrove",
-  "version": "0.1.1",
+  "version": "0.2.0-beta.1",
   "description": "Run, inspect and release local development services on Windows with Portrove.",
   "license": "MIT",
   "skills": "./skills/",

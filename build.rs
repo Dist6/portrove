@@ -13,6 +13,7 @@ fn main() {
         winresource::WindowsResource::new()
             .set_icon(icon)
             .set("ProductName", "Portrove")
+            .set("ProductVersion", env!("CARGO_PKG_VERSION"))
             .set("FileDescription", "Portrove")
             .set("InternalName", "Portrove")
             .set("OriginalFilename", "portrove.exe")

@@ -35,8 +35,8 @@ component ModeSwitch inherits Rectangle {
         width: 30px; height: 18px;
         border-radius: 10px;
         border-width: 1px;
-        border-color: focus.has-focus || root.checked ? Palette.orange : #6b6b6b;
-        background: root.checked ? Palette.orange : #222222;
+        border-color: focus.has-focus || root.checked ? Palette.accent : #6b6b6b;
+        background: root.checked ? Palette.accent : Palette.hover;
         Rectangle {
             x: root.checked ? 16px : 4px;
             width: 10px; height: 10px;
@@ -50,7 +50,7 @@ component ModeSwitch inherits Rectangle {
         height: parent.height;
         text: root.label;
         color: Palette.secondary;
-        font-size: 15px;
+        font-size: 13px;
     }
     focus := FocusScope {
         enabled: root.enabled;
@@ -58,7 +58,7 @@ component ModeSwitch inherits Rectangle {
         hit := TouchArea {
             enabled: root.enabled;
             mouse-cursor: pointer;
-            clicked => { focus.focus(); root.toggle(); }
+            clicked => { root.toggle(); }
         }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") { root.toggle(); return accept; }
@@ -87,7 +87,7 @@ component Readout inherits Rectangle {
             font-family: "Geist";
             font-size: 14px;
             color: Palette.secondary;
-            selection-background-color: #84541f;
+            selection-background-color: Palette.selection;
             selection-foreground-color: Palette.text;
             text: root.text;
             accessible-label: "Details";
@@ -122,7 +122,7 @@ component PageCommands inherits ScrollView {
         x: 0px; y: 0px; width: self.preferred-width; height: 34px;
         spacing: 6px;
         if root.show-refresh: Control {
-            width: 93px; label-size: 13px; side-padding: 6px;
+            width: 34px; icon-only: true; label-size: 13px; side-padding: 6px;
             label: "Refresh";
             quiet: true;
             glyph: root.refresh-glyph;
@@ -131,8 +131,8 @@ component PageCommands inherits ScrollView {
             clicked => { root.refresh(); }
         }
         for command in root.commands: CommandButton {
-            width: command.width > 0 ? command.width * 1px : root.button-width;
-            label-size: 15px;
+            width: command.key == "copy-history" ? 122px : command.width > 0 ? command.width * 1px : root.button-width;
+            label-size: 13px;
             command: command;
             enabled: !root.busy;
             clicked => { root.activate(command.key); }
@@ -140,7 +140,117 @@ component PageCommands inherits ScrollView {
     }
 }
 
+component Meta inherits Label {
+    font-size: 12.5px; color: Palette.muted;
+}
+
+component RuntimeList inherits VerticalLayout {
+    in property <TableSection> section;
+    in property <int> page;
+    in property <bool> compact;
+    in property <string> selected-key;
+    callback row-action(string,string);
+    property <bool> ports: page == 1;
+    property <bool> activity: page == 4;
+    property <bool> managed: page == 2 && section.commands.length == 0;
+    property <bool> wide: self.width >= 660px;
+    property <length> lead: ports ? 88px : activity ? 24px : 0px;
+    callback action(string);
+    Rectangle {
+        height: 32px;
+        Meta {
+            x: 0px; width: parent.width; height: 26px; font-weight: 550;
+            text: (root.ports ? "Listening ports" : root.activity ? "Run history" : root.section.title) + "   " + root.section.rows.length;
+        }
+        for command in root.section.commands: CommandButton {
+            x: parent.width - self.width; y: 0px; width: 106px; height: 28px;
+            command: command; quiet: true; clicked => { root.action(command.key); }
+        }
+        if !root.activity: Rectangle { y: 31px; height: 1px; background: Palette.line; }
+    }
+    if root.section.rows.length == 0: Label {
+        height: 66px; text: root.section.empty-text; wrap: word-wrap;
+        color: Palette.secondary; font-size: 14px;
+    }
+    for entry[i] in root.section.rows: row := Rectangle {
+        height: root.managed && !root.wide ? (root.compact ? 80px : 92px) : root.compact ? 58px : 70px;
+        background: root.selected-key == entry.key ? Palette.surface : transparent;
+        property <length> top: root.compact ? 7px : 13px;
+        property <length> end: root.managed && root.wide ? stats.x : actions.x;
+        if !root.activity: Rectangle { y: parent.height - 1px; height: 1px; background: Palette.line; }
+        if root.ports: Label {
+            x: 0px; y: row.top; height: 21px; width: root.lead - 8px; text: ":" + entry.cells[0];
+            font-family: "Geist Mono"; font-size: 16px; font-weight: 600;
+        }
+        if root.ports: Meta {
+            x: 0px; y: row.top + 24px; width: root.lead - 6px; height: 19px;
+            text: "PID " + entry.cells[3];
+        }
+        if root.activity: Rectangle {
+            x: 0px; y: 0px; height: parent.height; width: root.lead;
+            Rectangle {
+                x: 5px; y: i == 0 ? row.top + 11px : 0px; width: 1px;
+                height: (i + 1 == root.section.rows.length ? row.top + 11px : parent.height) - self.y;
+                background: Palette.border;
+            }
+            Rectangle {
+                x: 1px; y: row.top + 7px; width: 9px; height: 9px; border-radius: 5px;
+                background: entry.cells[2] == "Failed" ? Palette.danger : entry.cells[2] == "Running" ? Palette.green : Palette.muted;
+            }
+        }
+        title := Label {
+            x: root.lead; y: row.top; width: max(0px, row.end - self.x - 8px); height: 21px;
+            text: entry.headline; font-size: 15px; font-weight: 600;
+            Tooltip { text: @markdown("\{entry.headline}"); }
+        }
+        if root.managed: Control {
+            x: 0px; y: row.top; width: title.width; height: 43px;
+            label: "Open project"; icon-only: true; quiet: true;
+            background: transparent; clicked => { root.row-action(entry.key, entry.link-action); }
+            Tooltip { text: @markdown("Open project · \{entry.annotation}"); }
+        }
+        Meta {
+            x: root.lead; y: row.top + 24px; height: 19px; width: max(0px, row.end - self.x - 6px);
+            text: root.ports && !root.wide ? entry.annotation : entry.subtitle;
+            Tooltip { text: @markdown("\{entry.subtitle}"); }
+        }
+        stats := Rectangle {
+            visible: root.managed; width: root.wide ? 284px : parent.width;
+            x: root.wide ? actions.x - self.width - 12px : 0px;
+            y: root.wide ? row.top : row.top + 46px;
+            height: root.wide ? 44px : 23px;
+            for stat[j] in ["Memory", "CPU", "Uptime"]: Rectangle {
+                width: parent.width / 3; x: j * self.width;
+                Meta { x: 0px; y: 0px; height: 21px; width: root.wide ? parent.width : 50px; text: stat; }
+                Label {
+                    x: root.wide ? 0px : j == 1 ? 32px : 53px; y: root.wide ? 23px : 0px;
+                    width: parent.width - self.x; height: 21px; font-size: 13px; font-weight: 550;
+                    text: entry.cells[j == 0 ? 4 : j == 1 ? 3 : 5];
+                }
+            }
+        }
+        if root.page == 2 && !root.managed: Label {
+            x: parent.width - 94px; width: 94px; horizontal-alignment: right;
+            text: entry.cells[3]; font-size: 14px; font-weight: 550;
+        }
+        actions := HorizontalLayout {
+            x: parent.width - self.width; y: root.managed && !root.wide ? row.top + 2px : (parent.height - self.height) / 2;
+            height: 31px; spacing: 6px;
+            width: root.page == 2 && !root.managed ? 98px : self.preferred-width;
+            for command in entry.commands: CommandButton {
+                command: command; height: 31px; side-padding: 5px;
+                icon-only: !root.wide && (command.key == "retry" || command.key.starts-with("quick-select:"));
+                width: self.icon-only ? 32px : command.width * 1px;
+                quiet: command.key == "logs" || command.key.starts-with("quick-select:");
+                Tooltip { text: @markdown("\{command.label}"); }
+                clicked => { root.row-action(entry.key, command.key); }
+            }
+        }
+    }
+}
+
 export component Workspace inherits Rectangle {
+    in property <int> page-index;
     in property <[Row]> rows;
     in property <[Command]> commands;
     in property <[Command]> page-commands;
@@ -166,7 +276,9 @@ export component Workspace inherits Rectangle {
     in property <length> page-action-width: 169px;
     in property <length> window-width: 1200px;
     in-out property <string> search-text <=> search.text;
-    out property <bool> searching: search.editing;
+    in property <int> search-request;
+    in-out property <bool> searching;
+    changed search-request => { if (root.search-hint != "") { search.focus-field(); } }
     callback selected(string);
     callback action(string);
     callback row-action(string, string);
@@ -174,16 +286,16 @@ export component Workspace inherits Rectangle {
     callback mode-changed(bool);
     callback refresh();
     callback close-detail();
-    public function focus-search() { if (root.search-hint != "") { search.focus-field(); } }
+
 
     property <bool> narrow: self.window-width <= 640px;
     property <bool> medium: self.window-width <= 1120px;
-    property <length> inset: self.narrow ? 12px : self.medium ? 22px : 32px;
-    property <length> heading-size: self.narrow ? 25.05px : 30px;
+    property <length> inset: 20px;
+    property <length> heading-size: 26px;
     property <length> viewport-width: max(0px, chrome.visible-width - 10px);
     property <bool> has-filters: self.search-hint != "" || self.mode-label != "";
     property <bool> stack-toolbar: root.page-commands.length > 0 || root.show-refresh
-        ? root.viewport-width - 2 * root.inset < 280px + header-actions.natural-width
+        ? root.viewport-width - 2 * root.inset < 148px + header-actions.natural-width
         : false;
 
     changed heading => { chrome.content-y = 0px; }
@@ -207,35 +319,35 @@ export component Workspace inherits Rectangle {
             height: self.preferred-height;
             padding-left: root.inset;
             padding-right: root.inset;
-            padding-top: root.narrow ? 20px : root.medium ? 28px : 32px;
+            padding-top: 15px;
             padding-bottom: root.narrow ? 32px : root.medium ? 36px : 48px;
 
             Rectangle {
-                property <length> title-height: 1.17 * root.heading-size;
+                property <length> title-height: 35px;
                 property <length> heading-height: self.title-height + (root.summary == "" ? 0px : 28.5px);
-                height: self.heading-height + 24px + (root.stack-toolbar ? header-actions.height + 12px : 0px);
+                height: self.heading-height + 17px + (root.stack-toolbar ? header-actions.height + 12px : 0px);
                 Label {
                     x: 0px; y: 0px;
                     width: parent.width - (root.stack-toolbar ? 0px : header-actions.width + 16px);
                     height: parent.title-height;
                     text: root.heading;
                     font-size: root.heading-size;
-                    font-weight: 600;
+                    font-weight: 650;
                     letter-spacing: -0.035 * self.font-size;
                 }
                 if root.summary != "": Label {
                     x: 0px; y: parent.title-height + 6px;
-                    width: parent.width - (root.stack-toolbar ? 0px : header-actions.width + 16px);
+                    width: parent.width;
                     height: 22.5px;
                     text: root.summary;
                     color: Palette.muted;
-                    font-size: 15px;
+                    font-size: 14px;
                 }
                 header-actions := PageCommands {
                     button-width: root.page-action-width;
                     visible: self.natural-width > 0px;
                     x: root.stack-toolbar ? 0px : parent.width - self.width;
-                    y: root.stack-toolbar ? parent.heading-height + 12px : (parent.heading-height - self.height) / 2;
+                    y: root.stack-toolbar ? parent.heading-height + 12px : (parent.title-height - self.height) / 2;
                     width: min(parent.width, self.natural-width);
                     commands: root.page-commands;
                     show-refresh: root.show-refresh;
@@ -249,13 +361,14 @@ export component Workspace inherits Rectangle {
             Rectangle {
                 visible: root.has-filters;
                 property <bool> stacked: root.search-hint != "" && root.mode-label != ""
-                    && self.width < 235px + mode.natural-width + 12px;
+                    && self.width < 170px + mode.natural-width + 12px;
                 height: !root.has-filters ? 0px : self.stacked ? 94px : 48px;
 
                 search := Field {
+                    changed editing => { root.searching = self.editing; }
                     visible: root.search-hint != "";
                     x: 0px; y: 0px;
-                    width: min(320px, parent.stacked || root.mode-label == "" ? parent.width
+                    width: min(root.narrow ? parent.width : 320px, parent.stacked || root.mode-label == "" ? parent.width
                         : parent.width - mode.natural-width - 12px);
                     hint: root.search-hint;
                     glyph: Art.search;
@@ -281,12 +394,13 @@ export component Workspace inherits Rectangle {
                     text: root.busy ? "Loading…" : root.empty-text;
                     color: Palette.muted;
                 }
-                for section in root.table-sections: InventoryTable {
+                for section in root.table-sections: RuntimeList {
+                    page: root.page-index;
+                    action(key) => { root.action(key); }
                     section: section;
                     compact: root.compact-table;
                     selected-key: root.detail-open ? root.selected-key : "";
                     row-action(row-key, key) => { root.row-action(row-key, key); }
-                    action(key) => { root.action(key); }
                 }
             }
 

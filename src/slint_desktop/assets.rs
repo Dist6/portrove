@@ -67,11 +67,11 @@ pub fn install(window: &Portrove) {
     art.set_right(solar("alt-arrow-right"));
     art.set_android(svg(ANDROID));
     let icons = [
-        solar("folder"),
-        solar("server-2"),
-        solar("cpu"),
+        solar("folder-bold"),
+        solar("server-2-bold"),
+        solar("cpu-bold"),
         svg(ANDROID),
-        solar("history"),
+        solar("clock-circle-bold"),
         art.get_settings(),
     ];
     let rows = model::Page::ALL
@@ -94,6 +94,8 @@ pub fn install(window: &Portrove) {
 pub fn command_icon(window: &Portrove, key: &str) -> Image {
     let art = window.global::<Art>();
     match key {
+        "tools:discover" => art.get_search(),
+        key if key.starts_with("quick-select:project:") => art.get_open(),
         "copy" | "copy-history" | "copy-url" => art.get_copy(),
         "logs" => art.get_logs(),
         "retry" | "start" => art.get_play(),

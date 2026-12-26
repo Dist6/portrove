@@ -191,10 +191,11 @@ pub fn inspect(serial: &str) -> Result<Value, String> {
 }
 
 fn free_bytes(text: &str) -> Option<u64> {
-    let row = text
-        .lines()
-        .rev()
-        .find(|line| line.split_whitespace().last() == Some("/data"))?;
+    let row = text.lines().rev().find(|line| {
+        // Android can report a bind mount for the volume queried by df /data.
+        let mount = line.split_whitespace().next_back().unwrap_or_default();
+        mount == "/data" || mount.starts_with("/storage/emulated/")
+    })?;
     row.split_whitespace()
         .nth(3)?
         .parse::<u64>()
@@ -311,6 +312,15 @@ fn adb_request(socket: &mut TcpStream, command: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_android_11_data_volume_with_an_obb_bind_mount() {
+        assert_eq!(
+            free_bytes("/dev/block/dm-5 6082144 114084 5825848 2% /storage/emulated/0/Android/obb"),
+            Some(5_825_848 * 1024_u64)
+        );
+        assert_eq!(free_bytes("/dev/block 310 100 - 32% /data"), None);
+    }
 
     #[test]
     fn reads_storage_from_android_df() {

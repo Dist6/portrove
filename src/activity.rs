@@ -116,6 +116,20 @@ impl Activity {
         json!(entries)
     }
 
+    // A later run supersedes a failure, even if the retry has already finished.
+    pub fn failures_since(&self, since: u64) -> Vec<&str> {
+        let mut seen = std::collections::HashSet::new();
+        self.entries
+            .iter()
+            .filter(|e| {
+                seen.insert(&e.alias)
+                    && e.outcome == "Failed"
+                    && e.ended.is_some_and(|end| end > since)
+            })
+            .map(|e| e.project.as_str())
+            .collect()
+    }
+
     pub fn report(&self, available: bool) -> Value {
         json!({ "available": available, "runs": self.entries,
             "storage_error": self.read_error.as_ref().or(self.write_error.as_ref()) })
@@ -135,7 +149,40 @@ impl Activity {
     }
 }
 
-fn timestamp() -> u64 {
+#[cfg(test)]
+#[test]
+fn alerts_ignore_old_failures_retries_and_normal_stops() {
+    let rows = [
+        ("web", "Running", None),
+        ("api", "Failed", Some(33)),
+        ("db", "Stopped", Some(32)),
+        ("web", "Failed", Some(31)),
+        ("old", "Failed", Some(30)),
+    ];
+    let activity = Activity {
+        file: PathBuf::new(),
+        entries: rows
+            .into_iter()
+            .map(|(alias, outcome, ended)| Entry {
+                alias: alias.into(),
+                project: alias.into(),
+                outcome: outcome.into(),
+                ended,
+                id: String::new(),
+                source: String::new(),
+                port: None,
+                started: 0,
+                exit_code: None,
+            })
+            .collect(),
+        read_error: None,
+        write_error: None,
+    };
+    assert_eq!(activity.failures_since(30), ["api"]);
+    assert!(activity.failures_since(33).is_empty());
+}
+
+pub(crate) fn timestamp() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()

@@ -6,8 +6,8 @@
 
   <p><a href="../README.md">English</a> · <strong>Español</strong></p>
 
-  <p><strong>Tus proyectos locales, ordenados y bajo control.</strong><br>
-  Portrove reúne tus proyectos, puertos y procesos en segundo plano en una aplicación ligera para Windows.</p>
+  <p><strong>Descubre qué sigue activo en localhost. Detén solo el servidor que ya no necesitas.</strong><br>
+  Una aplicación para Windows que organiza tus proyectos, puertos y servicios locales, incluidos los que inicia tu asistente de IA.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Compilación de Windows" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -16,45 +16,23 @@
     <a href="../LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/Licencia-MIT-287C56"></a>
   </p>
 
-  <p>
-    <a href="#primeros-pasos">Primeros pasos</a> ·
-    <a href="#asistentes-de-ia">Asistentes de IA</a> ·
-    <a href="../CONTRIBUTING.md">Contribuir</a> ·
-    <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a>
-  </p>
+  <p><a href="#primeros-pasos">Primeros pasos</a> · <a href="#asistentes-de-ia">Asistentes de IA</a> · <a href="../CONTRIBUTING.md">Contribuir</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a></p>
 
-  <picture>
-    <source media="(max-width: 650px)" srcset="mobile.svg">
-    <img src="workflow.svg" width="100%" alt="Los puertos 5173 y 3000 corresponden a Atlas. Orbit usa un emulador Android. Puedes detener la prueba de Codex en el puerto 4173 y dejar los otros proyectos activos.">
-  </picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/projects-dark.png"><img width="48%" src="screenshots/projects-light.png" alt="Projects muestra Atlas Store en el puerto 5173 y las pruebas de Field Notes iniciadas por MCP."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/processes-dark.png"><img width="48%" src="screenshots/processes-light.png" alt="Processes muestra la memoria, la CPU, el tiempo restante y los controles Keep y Stop de Field Notes."></picture>
 </div>
 
-## ¿Qué sigue funcionando en mi equipo?
+## Dos servidores llamados `node.exe`
 
-En el Administrador de tareas puedes ver tres procesos llamados `node.exe`. Solo uno corresponde a la prueba que acabas de terminar. Portrove te ayuda a distinguirlos.
+Abriste **Atlas Store** en el puerto 5173. Tu asistente inició **Field Notes** para probar la interfaz. La prueba terminó y ambos servidores siguen activos. ¿Cuál puedes cerrar?
 
-| Pregunta | Qué puedes hacer |
-| --- | --- |
-| ¿A qué proyecto pertenece este puerto? | Busca por nombre, alias o puerto. Reserva una dirección estable por proyecto y ábrela en el navegador. |
-| ¿Qué está consumiendo CPU y memoria? | Consulta procesos, consumo y registros. Revisa las ejecuciones antiguas y los servidores iniciados fuera de Portrove. |
-| ¿Qué dejó activo mi asistente de IA? | Elige **Keep running** para conservar una prueba o **Stop** para detenerla. Las pruebas temporales suelen finalizar a los 30 minutos o al cerrarse la conexión MCP. |
-| ¿Qué servicios van juntos? | Vincula el frontend, la API y otros servicios. Define su orden de inicio y controla cada uno por separado. |
-| ¿Qué emulador Android me conviene usar? | Revisa dispositivos, aplicaciones instaladas y espacio libre. Marca un emulador para pruebas y excluye el principal de las recomendaciones para agentes. |
+En las capturas, **Field Notes** tiene un temporizador de ocho minutos y la etiqueta **MCP · UI tests**. Pulsa **Stop** en esa fila y Atlas Store seguirá funcionando. Si todavía necesitas Field Notes, pulsa **Keep**.
 
-La ilustración usa proyectos y cifras de ejemplo. Puedes detener las ejecuciones que administra Portrove. Los procesos externos son de solo lectura.
-
-<details>
-<summary>Ver el panel con seis proyectos de ejemplo</summary>
-
-<p align="center">
-  <img src="quick-panel.png" width="450" alt="Panel de Portrove con seis proyectos, un servidor activo y su consumo de memoria y CPU">
-</p>
-
-</details>
+Las capturas son de la aplicación real en Windows con proyectos de ejemplo. Portrove solo puede detener los servicios que administra. Los servidores iniciados directamente en una terminal son de solo lectura, incluso si el comando lo ejecutó un asistente de IA.
 
 ## Primeros pasos
 
-El proyecto se distribuye como código fuente. Necesitas Windows x64, Git, Rust con la cadena de herramientas MSVC y las herramientas de compilación de C++ de Visual Studio. Abre PowerShell y ejecuta estos comandos.
+**Windows x64 · Versión preliminar disponible como código fuente.** Instala Git, Rust mediante rustup y Visual Studio Build Tools con las herramientas de desarrollo de escritorio con C++. Ejecuta estos comandos en PowerShell.
 
 ```powershell
 git clone https://github.com/Dist6/portrove.git
@@ -66,52 +44,73 @@ cargo +1.98.1 build --locked --release
 
 ### Inicia tu primer proyecto
 
-1. Pulsa **Ctrl+N** y elige una carpeta de confianza. Agregarla no ejecuta sus scripts.
-2. Revisa el comando sugerido en **Edit**. Si hay varias opciones o ninguna, abre **Set up** para elegir o escribir un comando.
-3. Pulsa **Start**. La flecha abre la aplicación en el navegador. Si el inicio falla, abre **Tools → Diagnose**.
-4. Usa el cuadrado rojo para detener el servidor. Al cerrar la ventana, los servicios suelen seguir activos en la bandeja. **Settings → Quit Portrove** detiene todos los que administra Portrove.
+1. Arrastra una carpeta de confianza a **Projects**. Revisa el comando sugerido. **Add only** guarda el proyecto sin ejecutar nada.
+2. Pulsa **Add & start** y luego **Open** cuando el servidor esté listo. Si falla el inicio, abre **Logs → Diagnose**.
+3. Guarda en favoritos la dirección de **Setup → Local address**. Con el puerto predeterminado del supervisor, `atlas-store` puede seguir disponible en `http://atlas-store.localhost:47831` aunque cambie el puerto del servidor.
 
-Pulsa **Ctrl+K** para cambiar de proyecto. Abre **Workspace** para consultar los puertos, procesos, dispositivos Android y el historial de ejecuciones.
+Cerrar la ventana normalmente deja los servicios activos en la bandeja. **Settings → Quit Portrove** detiene todas las ejecuciones administradas. Para recibir avisos sin sonido, desactiva **Settings → Monitoring → Notification sounds**.
+
+## ¿Qué más puedo revisar?
+
+| Si necesitas… | Abre |
+| --- | --- |
+| Averiguar qué ocupa un puerto | **Ports** para identificar el proceso y copiar la dirección. **Processes → Find apps** sugiere carpetas cuando hay información suficiente. |
+| Iniciar la interfaz y la API juntas | **Setup → Linked services** para elegir el orden de inicio y reutilizar servicios activos. |
+| Entender por qué tu equipo va lento | **Processes** para ver CPU, memoria y tiempo de ejecución. **Activity** para consultar el historial y los registros. |
+| Revisar cómo cambia el proyecto | **Repository** para commits y worktrees locales, **Stack** para dependencias y **Setup** para el espacio en disco. |
+| Elegir dónde probar una app Android | **Android** para revisar perfiles de emuladores, aplicaciones instaladas y espacio disponible en dispositivos conectados. |
+
+<details>
+<summary>Cómo consultar las versiones instaladas</summary>
+
+<p align="center"><img width="440" src="screenshots/versions.png" alt="Hay una actualización para React. Portrove no detectó la versión instalada de Express."></p>
+
+**Stack → Versions** distingue las versiones instaladas de las declaradas. La búsqueda de actualizaciones envía los nombres de paquetes reconocidos al registro público de npm. Evítala con paquetes privados. Portrove deja la instalación y las migraciones en tus manos.
+
+</details>
 
 ## Asistentes de IA
 
-Portrove ofrece un servidor local compatible con [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). El panel y tu asistente comparten la misma lista de proyectos en ejecución.
+Puedes usar Portrove sin un asistente. Si conectas uno mediante el servidor local [MCP](https://modelcontextprotocol.io/), ambos verán los mismos proyectos, temporizadores y registros. Conecta solo clientes de confianza, ya que podrán ejecutar los comandos guardados.
 
-### Codex
+En **Settings → MCP**, selecciona **Codex**, pulsa **Set up Codex** y reinicia el cliente. Mantén el ejecutable en la misma ruta. Prueba este mensaje en un proyecto registrado.
 
-Si tienes instalada la CLI de Codex, ejecuta este comando desde la raíz del repositorio después de compilar Portrove.
+> Usa Portrove para comprobar si el proyecto ya está funcionando. Si está activo, reutilízalo. Si hace falta, inícialo para la prueba. Al terminar, detén solo lo que hayas iniciado y dime qué sigue activo.
+
+Las ejecuciones por MCP normalmente caducan a los 30 minutos o cuando se cierra la conexión. Terminar un turno de chat puede dejar la conexión abierta. El asistente solo puede detener las ejecuciones de su propia conexión.
+
+<details>
+<summary>Plugin opcional de Codex y otros clientes</summary>
+
+Para instalar el plugin local con la skill de Portrove, ejecuta este comando desde la raíz del repositorio con Codex CLI instalado. Elige un único método de configuración para evitar registros duplicados.
 
 ```powershell
 .\integrations\install-codex.ps1 -Binary .\target\release\portrove.exe
 ```
 
-Si descomprimiste un ZIP portátil, usa `.\portrove.exe` como ruta. Si instalaste Portrove, usa como ruta del ejecutable **%LOCALAPPDATA%\Programs\Portrove\portrove.exe**, expandiendo la variable de entorno. Reinicia Codex y solicita **portrove_status**. El plugin incluye la skill y la configuración MCP. Para configurar solo MCP, usa **AI assistants**. Claude Code y Antigravity son experimentales.
-
-Las pruebas temporales suelen terminar al cerrarse la conexión MCP o a los 30 minutos. Cancelar un mensaje puede dejar la conexión abierta. Usa **Keep running** para conservar una ejecución.
-
-### Claude Code
-
-Después de compilar, ejecuta estos comandos en la raíz del repositorio. La configuración se limita al proyecto actual. Para usarlo en otro proyecto, ejecuta los comandos allí con la ruta absoluta del ejecutable.
+Para Claude Code, registra el servidor en el proyecto donde quieras usarlo. Sustituye la ruta de ejemplo por la del ejecutable.
 
 ```powershell
-claude mcp add --scope local --transport stdio portrove -- (Resolve-Path .\target\release\portrove.exe).Path mcp
+claude mcp add --scope local --transport stdio portrove -- "C:\Tools\Portrove\portrove.exe" mcp
 claude mcp get portrove
 ```
 
-Se comprobó la conexión local con Claude Code 2.1.79. Falta validar el flujo completo con el modelo. Para quitar la integración, usa `claude mcp remove --scope local portrove`.
+La compatibilidad con Claude Code y Antigravity es experimental.
+
+</details>
 
 ## Guía del proyecto
 
 <details>
 <summary>Puertos, servicios, diagnóstico, almacenamiento y Android</summary>
 
-- Usa **Ctrl+K** para buscar. **Discover** propone carpetas asociadas a procesos locales. Los procesos externos son de solo lectura.
-- En **Tools → Services**, enlaza primero las dependencias y al final inicia el grupo. El orden de inicio no garantiza que una base de datos ya acepte conexiones.
-- En **Tools → Local address**, copia la dirección con el nombre del proyecto. El puerto habitual de Portrove es 47831. Para compartir con un teléfono usa solo una red de confianza.
-- **Requirements** muestra versiones locales. **Latest** envía el nombre elegido al registro público de npm. Evita consultarlo con paquetes privados.
-- **Storage** permite enviar ciertas cachés a la papelera previa confirmación. Cierra antes las compilaciones externas.
-- En **Workspace → Android → Manage**, reserva **Testing** para pruebas y **Primary** para tu equipo principal. Otros clientes de ADB no están sujetos a esta preferencia.
-- **Tools → Diagnose** permite comprobar la respuesta HTTP local. **Copy for AI** copia un resumen sin los registros completos.
+- Usa **Ctrl+K** para buscar. **Processes → Find apps** propone carpetas asociadas a procesos locales. Los procesos externos son de solo lectura.
+- En **Setup → Linked services**, enlaza primero las dependencias y al final inicia el grupo. El orden de inicio no garantiza que una base de datos ya acepte conexiones.
+- En **Setup → Local address**, copia la dirección con el nombre del proyecto. El puerto habitual de Portrove es 47831. Para compartir con un teléfono usa solo una red de confianza.
+- **Stack → Check packages and environment** muestra versiones locales. **Stack → Versions → Check for updates** envía los nombres de paquetes Node reconocidos al registro público de npm. Evita consultarlo con paquetes privados.
+- **Setup → Disk usage** permite enviar ciertas cachés a la papelera previa confirmación. Cierra antes las compilaciones externas.
+- En **Android → Manage**, reserva **Testing** para pruebas y **Primary** para tu equipo principal. Otros clientes de ADB no están sujetos a esta preferencia.
+- **Logs → Diagnose** permite comprobar la respuesta HTTP local. **Copy for AI** copia un resumen sin los registros completos.
 
 </details>
 
@@ -128,14 +127,11 @@ Sal de Portrove antes de instalar una versión nueva. Para desinstalar, ejecuta 
 
 ## Comunidad
 
-| Quiero… | Por dónde empezar |
-| --- | --- |
-| Informar de un error o sugerir una mejora | [Abre una incidencia](https://github.com/Dist6/portrove/issues/new/choose) en español o inglés. |
-| Contribuir al proyecto | Lee la [guía de contribución](../CONTRIBUTING.md) y trabaja en una rama. |
-| Informar de una vulnerabilidad | Consulta la [política de seguridad](../SECURITY.md) y envía un informe privado. |
-| Administrar el repositorio | Consulta la [guía de mantenimiento](maintaining.es.md). |
+¿Encontraste un problema? [Abre una incidencia](https://github.com/Dist6/portrove/issues/new/choose) en español o inglés. Para proponer cambios, consulta la [guía de contribución](../CONTRIBUTING.md). [Informa de problemas de seguridad en privado](../SECURITY.md).
 
 ## Licencia y créditos
+
+Ripple y Drop son sonidos de notificación creados con ElevenLabs que se reproducen localmente.
 
 El código propio de Portrove se distribuye bajo la [licencia MIT](../LICENSE). Los componentes de terceros conservan sus licencias.
 

@@ -1,3 +1,4 @@
+import { Art } from "projects.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Control, Label, Palette } from "controls.slint";
 
@@ -25,6 +26,8 @@ export struct InventoryRow {
     headline: string,
     subtitle: string,
     annotation: string,
+    trailing: string,
+    update-available: bool,
 }
 
 export struct TableSection {
@@ -50,7 +53,7 @@ export component CommandButton inherits Control {
     label-size: 13px;
     primary: root.command.key == "start" || root.command.key == "save";
     tint: root.command.key == "stop" || root.command.key == "stop-all" || root.command.key == "remove"
-        ? #ff6378 : root.primary ? Palette.canvas : root.quiet ? Palette.secondary : Palette.text;
+        ? Palette.danger : root.primary ? Palette.canvas : root.quiet ? Palette.secondary : Palette.text;
 }
 
 component Cell inherits Rectangle {
@@ -102,7 +105,7 @@ component InlineActions inherits Rectangle {
         for command in root.commands: CommandButton {
             width: command.width > 0 ? command.width * 1px : 114px;
             height: root.button-height;
-            label-size: root.button-height >= 34px ? 15px : 13px;
+            side-padding: 6px; label-size: 13px;
             command: command;
             clicked => { root.activate(command.key); }
         }
@@ -149,7 +152,7 @@ component DataRow inherits Rectangle {
             horizontal-stretch: max(1, column.weight);
             text: index < root.entry.cells.length ? root.entry.cells[index] : "";
             mono: column.mono;
-            tint: index == root.entry.tint-column ? root.entry.tint : column.mono ? Palette.secondary : Palette.text;
+            tint: index == 2 && root.entry.update-available ? Palette.green : index == root.entry.tint-column ? (Palette.light ? (root.entry.cells[index] == "Failed" ? Palette.danger : Palette.secondary) : root.entry.tint) : column.mono ? Palette.secondary : Palette.text;
             link-action: index == 0 ? root.entry.link-action : "";
             activate(key) => { root.activate(key); }
         }
@@ -167,6 +170,8 @@ component DataRow inherits Rectangle {
 export component InventoryTable inherits Rectangle {
     in property <TableSection> section;
     in property <bool> compact;
+    in property <bool> scan;
+    in property <bool> scan-busy;
     in property <string> selected-key;
     callback selected(string);
     callback row-action(string, string);
@@ -176,10 +181,10 @@ export component InventoryTable inherits Rectangle {
     property <length> top: self.framed ? 45px : 0px;
     property <length> body-top: self.framed ? 5px : 0px;
     property <length> inset: self.framed ? 15px : 0px;
-    property <bool> condensed: self.width < 780px && self.section.rows.length > 0 && self.section.rows[0].headline != "";
+    property <bool> condensed: (self.width < 780px || self.section.columns.length * 121px + self.actions-width > self.width - 2 * self.inset) && self.section.rows.length > 0 && self.section.rows[0].headline != "";
     property <length> head-height: self.condensed ? 0px : self.compact ? 30px : 38px;
     property <length> button-height: self.section.row-action-height > 0 ? self.section.row-action-height * 1px : 30px;
-    property <length> row-height: self.condensed ? (self.section.rows[0].annotation != "" ? 87px : self.compact ? 54px : 64px) : max(22.5px, self.section.action-slots > 0 ? self.button-height : 0px) + (self.compact ? 11px : 19px);
+    property <length> row-height: self.condensed ? (self.section.rows[0].annotation != "" ? 90px : self.compact ? 65px : 77px) : max(22.5px, self.actions-width > 0px ? self.button-height : 0px) + (self.compact ? 11px : 19px);
     property <length> actions-width: self.section.action-width > 0 ? self.section.action-width * 1px
         : self.section.action-slots > 0 ? self.section.action-slots * 120px + 18px : 0px;
     property <length> min-table-width: self.condensed ? 0px : self.section.columns.length * 121px + self.actions-width;
@@ -216,6 +221,13 @@ export component InventoryTable inherits Rectangle {
             width: self.preferred-width;
             height: 30px;
             spacing: 6px;
+            if root.scan: Control {
+                width: 166px; height: 30px; label-size: 13px; side-padding: 5px;
+                Tooltip { text: @markdown("Check recognized package names against the public npm registry. Nothing is installed."); }
+                glyph: Art.refresh; has-glyph: true;
+                label: root.scan-busy ? "Checking…" : "Check for updates"; enabled: !root.scan-busy;
+                clicked => { root.action("scan-versions"); }
+            }
             for command in root.section.commands: CommandButton {
                 width: command.width > 0 ? command.width * 1px : 96px;
                 height: 30px;
@@ -241,30 +253,45 @@ export component InventoryTable inherits Rectangle {
         for item[i] in root.section.rows: Rectangle {
             x: 0px; y: i * root.row-height; width: parent.width; height: root.row-height;
             if i > 0: Rectangle { y: 0px; height: 1px; width: parent.width; background: Palette.line; }
+            property <bool> event-row: item.tint-column == 2;
+            if item.tint-column == 2: Rectangle {
+                x: 0px; y: root.compact ? 14px : 20px; width: 7px; height: 7px; border-radius: 4px;
+                background: item.cells[2] == "Failed" ? Palette.danger : item.cells[2] == "Running" ? Palette.green : Palette.muted;
+            }
             Label {
-                x: 0px; y: 5px; width: parent.width - buttons.width - 6px; height: 26px;
-                text: item.headline; font-size: 14px; font-weight: 550;
-                color: item.link-action != "" && link.has-hover ? Palette.orange : Palette.text;
+                x: parent.event-row ? 16px : 0px; y: root.compact ? 5px : 11px; width: max(0px, buttons.x - self.x - 10px - trailing.width); height: 24px;
+                text: item.headline; font-size: 15px; font-weight: 580;
+                Tooltip { text: @markdown("\{item.headline}"); }
+                color: item.link-action != "" && link.has-hover ? Palette.accent : Palette.text;
                 link := TouchArea {
                     enabled: item.link-action != ""; mouse-cursor: pointer;
                     clicked => { root.row-action(item.key, item.link-action); }
                 }
             }
+            trailing := Label {
+                x: buttons.x - self.width; y: 0px; height: parent.height;
+                width: item.trailing == "" ? 0px : min(parent.width * 0.53, self.preferred-width);
+                horizontal-alignment: right; text: item.trailing; font-size: 13px;
+                font-weight: item.update-available ? 600 : 500; color: item.update-available ? Palette.green : Palette.secondary;
+                Tooltip { text: @markdown("\{item.trailing}"); }
+            }
             buttons := HorizontalLayout {
-                x: parent.width - self.width; y: 3px; width: self.preferred-width; height: 29px; spacing: 4px;
+                x: parent.width - self.width; y: root.compact ? 3px : 9px; width: self.preferred-width; height: 30px; spacing: 4px;
                 for command in item.commands: CommandButton {
-                    width: command.key == "copy" ? 78px : command.key == "retry" ? 98px : 60px;
+                    icon-only: root.width < 444px && command.key.starts-with("quick-select:project:");
+                    width: self.icon-only ? 34px : command.width > 0 ? command.width * 1px : 86px;
+                    Tooltip { text: @markdown("\{command.label}"); }
                     height: 29px; command: command; side-padding: 6px;
-                    label: command.key == "copy" ? "Copy" : command.label;
+                    quiet: command.quiet;
                     clicked => { root.row-action(item.key, command.key); }
                 }
             }
             Label {
-                x: 0px; y: 30px; height: 20px; width: parent.width; text: item.subtitle;
-                font-size: 13px; color: item.tint-column >= 0 ? item.tint : Palette.muted;
+                x: parent.event-row ? 16px : 0px; y: root.compact ? 36px : 42px; height: 19px; width: parent.width - self.x - trailing.width; text: item.subtitle;
+                font-size: 13px; color: item.tint-column >= 0 && item.cells[item.tint-column] == "Failed" ? Palette.danger : Palette.muted;
             }
             if item.annotation != "": Label {
-                x: 0px; y: 53px; height: 20px; width: parent.width; text: item.annotation;
+                x: 0px; y: 63px; height: 19px; width: parent.width; text: item.annotation;
                 font-family: "Geist Mono"; font-size: 12px; color: Palette.muted;
             }
         }

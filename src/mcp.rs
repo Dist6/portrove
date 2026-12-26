@@ -1,6 +1,62 @@
 use crate::{Endpoint, Options, http, state, windows};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
+use std::{
+    fs::{self, File},
+    path::{Path, PathBuf},
+};
+
+// A lock lasts only as long as the stdio process, even if the client kills it.
+// Do not persist the connection's owner token, arguments or message contents.
+struct Session(PathBuf, File);
+
+impl Session {
+    fn register(data: &Path, client: &str) -> io::Result<Self> {
+        let dir = data.join("mcp-live");
+        fs::create_dir_all(&dir)?;
+        let name: String = client
+            .chars()
+            .filter(|c| c.is_alphanumeric() || " -_.".contains(*c))
+            .take(60)
+            .collect();
+        let path = dir.join(format!("{}-{}.session", std::process::id(), name.trim()));
+        let file = File::options()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)?;
+        file.try_lock()?;
+        Ok(Self(path, file))
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = self.1.unlock();
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+pub fn connected(data: &Path) -> Vec<String> {
+    fs::read_dir(data.join("mcp-live"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let file = entry.file_name().into_string().ok()?;
+            let (pid, name) = file.strip_suffix(".session")?.split_once('-')?;
+            pid.parse::<u32>().ok()?;
+            let handle = File::open(entry.path()).ok()?;
+            matches!(handle.try_lock(), Err(std::fs::TryLockError::WouldBlock)).then(|| {
+                if name.is_empty() {
+                    "MCP".into()
+                } else {
+                    name.to_string()
+                }
+            })
+        })
+        .collect()
+}
 
 fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
     json!({
@@ -59,6 +115,16 @@ fn call(
     };
     let minutes = args["minutes"].as_u64().unwrap_or(state::DEFAULT_MINUTES);
     let api = |method, path, body| http::client(endpoint, method, path, body);
+    let start = |path, origin: &str| {
+        api(
+            "POST",
+            path,
+            Some(json!({
+                "alias": alias()?, "owner": owner, "origin": origin,
+                "minutes": minutes, "bridge_pid": std::process::id()
+            })),
+        )
+    };
     match name {
         "portrove_import" => api(
             "POST",
@@ -72,11 +138,7 @@ fn call(
         ),
         "portrove_review" => api("GET", "/api/review", None),
         "portrove_requirements" => api("GET", &format!("/api/requirements/{}", alias()?), None),
-        "portrove_services_start" => api(
-            "POST",
-            "/api/services/start",
-            Some(json!({"alias":alias()?,"minutes":minutes,"owner":owner,"origin":client})),
-        ),
+        "portrove_services_start" => start("/api/services/start", client),
         "portrove_services_stop" => api(
             "POST",
             "/api/services/stop",
@@ -100,11 +162,7 @@ fn call(
                 .filter(|s| !s.trim().is_empty())
                 .map(|s| format!("{client} · {}", s.chars().take(120).collect::<String>()))
                 .unwrap_or_else(|| client.into());
-            api(
-                "POST",
-                "/api/runs",
-                Some(json!({"alias":alias()?, "owner":owner, "origin":label, "minutes":minutes})),
-            )
+            start("/api/runs", &label)
         }
         "portrove_stop" => api(
             "POST",
@@ -188,12 +246,26 @@ pub fn run(options: Options) -> io::Result<()> {
     let endpoint = Endpoint::start(&options)?;
     let owner = windows::random_id()?;
     let mut client = String::from("MCP");
+    let mut initialized = false;
+    let mut session = None;
     let mut out = io::stdout().lock();
     let result = (|| {
         for line in io::stdin().lock().lines() {
             let line = line?;
             let response = match serde_json::from_str::<Value>(&line) {
-                Ok(request) => reply(&request, &endpoint, &owner, &mut client),
+                Ok(request) => {
+                    let response = reply(&request, &endpoint, &owner, &mut client);
+                    if request["method"] == "initialize" && response.is_some() {
+                        initialized = true;
+                    }
+                    if initialized
+                        && session.is_none()
+                        && request["method"] == "notifications/initialized"
+                    {
+                        session = Session::register(&options.data, &client).ok();
+                    }
+                    response
+                }
                 Err(_) => Some(
                     json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Invalid JSON"}}),
                 ),
@@ -205,6 +277,7 @@ pub fn run(options: Options) -> io::Result<()> {
         }
         Ok(())
     })();
+    drop(session);
     let _ = http::client(
         &endpoint,
         "POST",

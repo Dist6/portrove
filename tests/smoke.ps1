@@ -296,6 +296,17 @@ fn main() {
     Assert-That ($mcpB.WaitForExit(8000)) 'MCP bridge did not close'
     Assert-That ((Send-Api '/api/status').runs.id -contains $runB.id) 'Kept run was stopped at disconnect'
 
+    # A client can kill the bridge without letting it send its cleanup request.
+    $mcpB = New-Mcp
+    $temporary = Call-Mcp $mcpB 'portrove_start' @{ alias = 'repo'; minutes = 5 }
+    $running = Wait-For { (Send-Api '/api/overview').runs | Where-Object { $_.id -eq $temporary.id -and $_.url } } 'Abrupt disconnect fixture did not start'
+    $mcpB.Kill()
+    Assert-That ($mcpB.WaitForExit(8000)) 'Test bridge did not exit'
+    # No status polling here. The supervisor must release the tree even with the UI closed.
+    Wait-For { -not (Get-Process -Id $running.pids -ErrorAction SilentlyContinue) } 'Temporary processes survived an abrupt MCP exit' | Out-Null
+    Assert-That (((Send-Api '/api/activity').runs | Where-Object id -eq $temporary.id).outcome -eq 'Agent disconnected') 'Abrupt MCP disconnect missing from activity'
+    Assert-That ((Send-Api '/api/overview').runs.id -contains $runB.id) 'An abrupt disconnect stopped an unrelated kept service'
+
     Send-Api '/api/services/link' 'POST' @{alias='repo';service='second';add=$true} | Out-Null
     $batch=Call-Mcp $mcpA 'portrove_services_start' @{alias='repo'}
     Assert-That ($batch.reused.id -contains $runB.id -and $batch.started.Count -eq 1) 'Group did not preserve the existing service'
