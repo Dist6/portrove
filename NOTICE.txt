@@ -1,0 +1,65 @@
+Portrove | Third-party credits
+==============================
+
+Portrove's original code is covered by LICENSE. Third-party components
+retain their own terms. Windows packages include Rust dependency and build
+tool notices in THIRD-PARTY.txt.
+
+Desktop interface
+-----------------
+Made with Slint (https://slint.dev/). See About Portrove in Settings.
+
+Geist and Geist Mono
+Copyright (c) 2023 Vercel, in collaboration with basement.studio
+SIL Open Font License 1.1. See ui/fonts/OFL.txt in the source repository
+or OFL.txt in the Windows distribution.
+https://github.com/vercel/geist-font
+
+Solar icons by 480 Design, selected through Iconify.
+Sizes and colors adapted for Portrove.
+https://www.figma.com/community/file/1166831539721848736
+https://icon-sets.iconify.design/solar/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Ripple and Drop notification sounds were created with ElevenLabs.
+https://elevenlabs.io/
+
+Product names and artwork
+-------------------------
+Product names and logos belong to their respective owners.
+Antigravity artwork from Google: https://antigravity.google/press
+
+Android is a trademark of Google LLC.
+The Android robot is reproduced or modified from work created and shared
+by Google and used according to terms described in the Creative Commons
+3.0 Attribution License.
+https://creativecommons.org/licenses/by/3.0/
+
+Codex and Claude icons from LobeHub
+-----------------------------------
+https://lobehub.com/icons/codex
+https://lobehub.com/icons/claude
+https://github.com/lobehub/lobe-icons/blob/master/LICENSE
+
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

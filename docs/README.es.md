@@ -180,19 +180,6 @@ Sal de Portrove antes de instalar una versión nueva. Para desinstalar, ejecuta 
 
 ## Licencia y créditos
 
-Ripple y Drop son sonidos de notificación creados con ElevenLabs que se reproducen localmente.
+Copyright © 2026 Portrove contributors. El código original de Portrove se distribuye bajo la [licencia MIT](../LICENSE).
 
-El código propio de Portrove se distribuye bajo la [licencia MIT](../LICENSE). Los componentes de terceros conservan sus licencias.
-
-<details>
-<summary>Software de terceros, iconos y tipografías</summary>
-
-[Solar](https://www.figma.com/community/file/1166831539721848736) por 480 Design, bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Portrove empaqueta una selección de SVG de [Iconify](https://icon-sets.iconify.design/solar/) en `ui/solar.svg`.
-
-Portrove incluye [Geist y Geist Mono 1.9.2](https://github.com/vercel/geist-font) con la licencia SIL Open Font License 1.1 en `ui/fonts/OFL.txt`.
-
-La interfaz de escritorio se creó con [Slint](https://slint.dev/). Su [licencia para aplicaciones de escritorio](https://slint.dev/faqs) describe los requisitos de atribución al distribuir con la opción libre de regalías.
-
-Los iconos de [Codex](https://lobehub.com/icons/codex) y [Claude](https://lobehub.com/icons/claude) provienen de LobeHub. El icono de Antigravity proviene de los [recursos de prensa de Google](https://antigravity.google/press). Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).
-
-</details>
+Los [créditos y licencias de terceros](../NOTICE.txt) identifican los componentes de la interfaz, los iconos, las fuentes y los sonidos. El ZIP de Windows incluye `THIRD-PARTY.txt` para las dependencias de Rust y `OFL.txt` para las [fuentes Geist](https://github.com/Dist6/portrove/blob/main/ui/fonts/OFL.txt).

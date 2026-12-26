@@ -202,17 +202,6 @@ The desktop checks require an interactive Windows session. The Codex test requir
 
 ## License and credits
 
-Ripple and Drop are local notification sounds created with ElevenLabs.
+Copyright © 2026 Portrove contributors. Portrove’s original code is available under the [MIT License](LICENSE).
 
-Portrove is licensed under the [MIT License](LICENSE). Third-party components retain their own terms. Locally built ZIPs include dependency notices in `THIRD-PARTY.txt`.
-
-<details>
-<summary>Third-party software, icons and fonts</summary>
-
-- [Slint](https://slint.dev/) provides the desktop UI.
-- [Solar](https://www.figma.com/community/file/1166831539721848736) icons by 480 Design, selected via [Iconify](https://icon-sets.iconify.design/solar/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Colors and sizes adapted.
-- [Geist and Geist Mono](https://github.com/vercel/geist-font), SIL Open Font License 1.1, see ui/fonts/OFL.txt.
-- Codex and Claude icons from [LobeHub](https://lobehub.com/icons). Antigravity artwork from [Google](https://antigravity.google/press). Product names and logos belong to their respective owners.
-- Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used under the [Creative Commons Attribution 3.0 License](https://creativecommons.org/licenses/by/3.0/).
-
-</details>
+[Third-party credits and licenses](NOTICE.txt) cover the desktop interface, icons, fonts and sounds. The Windows ZIP includes `THIRD-PARTY.txt` for Rust dependencies and `OFL.txt` for the [Geist fonts](https://github.com/Dist6/portrove/blob/main/ui/fonts/OFL.txt).
