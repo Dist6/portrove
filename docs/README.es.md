@@ -6,8 +6,8 @@
 
   <p><a href="../README.md">English</a> · <strong>Español</strong></p>
 
-  <p><strong>Descubre qué sigue activo en localhost. Detén solo el servidor que ya no necesitas.</strong><br>
-  Una aplicación para Windows que organiza tus proyectos, puertos y servicios locales, incluidos los que inicia tu asistente de IA.</p>
+  <p><strong>Controla tus proyectos locales desde una sola ventana.</strong><br>
+  Portrove es una aplicación ligera para Windows que te muestra qué sigue funcionando, qué puertos están en uso y qué puedes detener cuando termines.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Compilación de Windows" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -17,22 +17,35 @@
   </p>
 
   <p><a href="#primeros-pasos">Primeros pasos</a> · <a href="#asistentes-de-ia">Asistentes de IA</a> · <a href="../CONTRIBUTING.md">Contribuir</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Abrir una incidencia</a></p>
-
-  <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/projects-dark.png"><img width="48%" src="screenshots/projects-light.png" alt="Projects muestra Atlas Store en el puerto 5173 y las pruebas de Field Notes iniciadas por MCP."></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/processes-dark.png"><img width="48%" src="screenshots/processes-light.png" alt="Processes muestra la memoria, la CPU, el tiempo restante y los controles Keep y Stop de Field Notes."></picture>
 </div>
 
-## Dos servidores llamados `node.exe`
+## ¿Para qué sirve Portrove?
 
-Abriste **Atlas Store** en el puerto 5173. Tu asistente inició **Field Notes** para probar la interfaz. La prueba terminó y ambos servidores siguen activos. ¿Cuál puedes cerrar?
+Cuando creas una web o una aplicación, a menudo ejecutas una copia en tu equipo para probarla en el navegador. Quizá hayas visto una dirección como `localhost:5173`. **Cerrar la pestaña puede dejar el servidor encendido.** Al día siguiente, ese programa puede seguir consumiendo memoria o impedir que arranque otro proyecto.
 
-En las capturas, **Field Notes** tiene un temporizador de ocho minutos y la etiqueta **MCP · UI tests**. Pulsa **Stop** en esa fila y Atlas Store seguirá funcionando. Si todavía necesitas Field Notes, pulsa **Keep**.
+Portrove guarda la carpeta de cada proyecto y la instrucción para iniciarlo. Cuando vuelvas a trabajar, puedes iniciarlo, abrirlo en el navegador y detenerlo desde la misma ventana. Si trabajas en varios proyectos a la vez, puedes ver cuáles siguen activos.
 
-Las capturas son de la aplicación real en Windows con proyectos de ejemplo. Portrove solo puede detener los servicios que administra. Los servidores iniciados directamente en una terminal son de solo lectura, incluso si el comando lo ejecutó un asistente de IA.
+<div align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/projects-dark.png"><img width="48%" src="screenshots/projects-light.png" alt="Hay dos proyectos activos de cuatro guardados. Uno tiene un temporizador."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/processes-dark.png"><img width="48%" src="screenshots/processes-light.png" alt="Memoria, CPU y tiempo restante de la prueba, con los controles Keep y Stop."></picture>
+</div>
+
+*Capturas reales con proyectos de ejemplo. A la izquierda se ven los proyectos guardados y a la derecha, los programas en ejecución.*
+
+### ¿Qué puedo detener sin interrumpir mi trabajo?
+
+En **Projects** están todos tus proyectos, incluidos los que tienes apagados. En **Processes** ves qué sigue activo, desde hace cuánto y cuánta memoria y CPU consume. Si solo necesitas un servidor para una prueba, puedes ponerle un temporizador. **Keep** cancela el temporizador. **Stop** detiene esa ejecución y los procesos que creó, y deja los demás proyectos en marcha.
+
+Si iniciaste un servidor desde otra terminal, Portrove puede mostrar su puerto y el programa que lo usa. **Find apps** sugiere carpetas cuando encuentra información suficiente. Los servidores externos son de solo lectura. El número de puerto por sí solo no permite saber a qué proyecto pertenece un servidor ni qué asistente lo inició.
 
 ## Primeros pasos
 
-**Windows x64 · Versión preliminar disponible como código fuente.** Instala Git, Rust mediante rustup y Visual Studio Build Tools con las herramientas de desarrollo de escritorio con C++. Ejecuta estos comandos en PowerShell.
+Por ahora, Portrove se distribuye como código fuente. Todavía no hay un instalador publicado. Para compilar la aplicación necesitas Windows de 64 bits, Git, Rust instalado con rustup y Visual Studio Build Tools con la opción **Desarrollo para el escritorio con C++**.
+
+<details>
+<summary>Cómo compilar y abrir Portrove desde PowerShell</summary>
+
+Ejecuta estos comandos en la carpeta donde guardas tus proyectos. La primera compilación descarga las dependencias. Después puedes abrir `target\release\portrove.exe` directamente.
 
 ```powershell
 git clone https://github.com/Dist6/portrove.git
@@ -42,23 +55,37 @@ cargo +1.98.1 build --locked --release
 .\target\release\portrove.exe
 ```
 
+</details>
+
 ### Inicia tu primer proyecto
 
-1. Arrastra una carpeta de confianza a **Projects**. Revisa el comando sugerido. **Add only** guarda el proyecto sin ejecutar nada.
-2. Pulsa **Add & start** y luego **Open** cuando el servidor esté listo. Si falla el inicio, abre **Logs → Diagnose**.
-3. Guarda en favoritos la dirección de **Setup → Local address**. Con el puerto predeterminado del supervisor, `atlas-store` puede seguir disponible en `http://atlas-store.localhost:47831` aunque cambie el puerto del servidor.
+1. **Elige la carpeta.** Arrastra a **Projects** la carpeta que contiene los archivos de una aplicación de confianza o pulsa **Add project**.
+2. **Revisa el comando de inicio.** Es la instrucción que normalmente escribirías en una terminal. Portrove te sugiere una cuando reconoce el proyecto. Si tienes dudas, pulsa **Add only** para guardarlo sin ejecutar nada. Puedes consultar las instrucciones del proyecto y cambiar el comando después en **Setup → Edit project**.
+3. **Prueba la aplicación.** Pulsa **Add & start** o **Start** si ya la guardaste. Si tiene una página web, pulsa **Open** para verla. Si falla el inicio, abre **Logs → Diagnose** para investigar el motivo.
+4. **Decide cuándo detenerla.** Pulsa **Stop** cuando termines. Si necesitas dejarla un rato más, elige **Setup → Stop in 30 minutes** para que se detenga sola.
 
-Cerrar la ventana normalmente deja los servicios activos en la bandeja. **Settings → Quit Portrove** detiene todas las ejecuciones administradas. Para recibir avisos sin sonido, desactiva **Settings → Monitoring → Notification sounds**.
+Por defecto, al cerrar la ventana, Portrove sigue activo en la bandeja de Windows. **Settings → Quit Portrove** detiene todos los servicios que administra. En **Settings → Monitoring → Notification sounds** puedes silenciar los recordatorios y avisos de error.
 
-## ¿Qué más puedo revisar?
+## Trabajar con varios proyectos
 
-| Si necesitas… | Abre |
+### Usa siempre el mismo marcador del navegador
+
+El puerto es el número que aparece después de `localhost`. Si dos servidores intentan usar la misma dirección y puerto, uno podría no arrancar. En **Ports** puedes ver qué programa ocupa ese puerto. Si tu proyecto requiere uno concreto, configúralo en **Setup → Edit project**.
+
+Para una aplicación web, abre **Setup → Local address and HTTPS** y guarda en favoritos la dirección con el nombre del proyecto. Por ejemplo, `http://store.localhost:47831` puede seguir abriendo tu tienda aunque cambie el puerto del servidor. Portrove debe estar activo para dirigir la visita al puerto correcto.
+
+### Inicia juntas las partes de tu aplicación
+
+Una tienda puede tener un programa que muestra las páginas y otro que entrega los datos de los productos. Registra ambos y usa **Setup → Linked services** para elegir en qué orden arrancan. Portrove puede reutilizar un servicio que ya está activo. Si inicias una base de datos primero, recuerda que puede tardar unos segundos en aceptar conexiones.
+
+### Averigua qué cambió
+
+| Lo que quieres saber | Dónde mirarlo |
 | --- | --- |
-| Averiguar qué ocupa un puerto | **Ports** para identificar el proceso y copiar la dirección. **Processes → Find apps** sugiere carpetas cuando hay información suficiente. |
-| Iniciar la interfaz y la API juntas | **Setup → Linked services** para elegir el orden de inicio y reutilizar servicios activos. |
-| Entender por qué tu equipo va lento | **Processes** para ver CPU, memoria y tiempo de ejecución. **Activity** para consultar el historial y los registros. |
-| Revisar cómo cambia el proyecto | **Repository** para commits y worktrees locales, **Stack** para dependencias y **Setup** para el espacio en disco. |
-| Elegir dónde probar una app Android | **Android** para revisar perfiles de emuladores, aplicaciones instaladas y espacio disponible en dispositivos conectados. |
+| ¿Por qué se detuvo la aplicación? | **Activity** muestra el historial y el resultado de cada ejecución. **Logs** permite leer los mensajes de esa ejecución. |
+| ¿Qué tecnologías usa el proyecto? | **Stack** identifica las tecnologías y las versiones de los paquetes que encuentra en tu equipo. |
+| ¿Cuánto espacio ocupa? | **Setup → Disk usage** mide la carpeta del proyecto. En **Processes** puedes ver la memoria que consume al ejecutarse. |
+| ¿Qué versión del código estoy probando? | **Repository** muestra los cambios guardados en Git, las etiquetas y los *worktrees*. Un *worktree* es otra carpeta que te permite trabajar en una rama distinta del mismo repositorio. |
 
 <details>
 <summary>Cómo consultar las versiones instaladas</summary>
@@ -69,15 +96,22 @@ Cerrar la ventana normalmente deja los servicios activos en la bandeja. **Settin
 
 </details>
 
+### Elige dónde probar una aplicación Android
+
+Abre **Android** para ver los emuladores y dispositivos conectados. Puedes consultar las aplicaciones instaladas y el espacio disponible en un dispositivo autorizado. Marca un emulador como **Testing** para darle prioridad en las pruebas o como **Primary** para excluirlo de las recomendaciones y de los inicios mediante asistentes. Esta preferencia solo se aplica dentro de Portrove.
+
 ## Asistentes de IA
 
-Puedes usar Portrove sin un asistente. Si conectas uno mediante el servidor local [MCP](https://modelcontextprotocol.io/), ambos verán los mismos proyectos, temporizadores y registros. Conecta solo clientes de confianza, ya que podrán ejecutar los comandos guardados.
+Puedes gestionar tus proyectos sin conectar un asistente. Si usas Codex, también puedes pedirle que inicie una prueba a través de Portrove. La verás en la misma ventana y podrás decidir si la dejas funcionando.
 
-En **Settings → MCP**, selecciona **Codex**, pulsa **Set up Codex** y reinicia el cliente. Mantén el ejecutable en la misma ruta. Prueba este mensaje en un proyecto registrado.
+**MCP** es la conexión que permite al asistente consultar qué está activo, leer registros y ejecutar comandos guardados. Conecta solo clientes de confianza.
+
+1. Deja `portrove.exe` en una ubicación estable. En **Settings → MCP**, selecciona **Codex** y pulsa **Set up Codex**.
+2. Reinicia Codex, abre un proyecto que ya hayas agregado a Portrove y prueba este mensaje.
 
 > Usa Portrove para comprobar si el proyecto ya está funcionando. Si está activo, reutilízalo. Si hace falta, inícialo para la prueba. Al terminar, detén solo lo que hayas iniciado y dime qué sigue activo.
 
-Las ejecuciones por MCP normalmente caducan a los 30 minutos o cuando se cierra la conexión. Terminar un turno de chat puede dejar la conexión abierta. El asistente solo puede detener las ejecuciones de su propia conexión.
+Una ejecución iniciada por MCP suele terminar a los 30 minutos o al cerrarse la conexión. El asistente puede terminar de responder y mantener la conexión abierta. Si ejecuta un comando directamente en una terminal, Portrove no puede atribuirlo con certeza a esa conversación.
 
 <details>
 <summary>Plugin opcional de Codex y otros clientes</summary>
@@ -99,18 +133,15 @@ La compatibilidad con Claude Code y Antigravity es experimental.
 
 </details>
 
-## Guía del proyecto
+## Más controles del proyecto
 
 <details>
-<summary>Puertos, servicios, diagnóstico, almacenamiento y Android</summary>
+<summary>Diagnóstico, limpieza de archivos y acceso desde la red local</summary>
 
-- Usa **Ctrl+K** para buscar. **Processes → Find apps** propone carpetas asociadas a procesos locales. Los procesos externos son de solo lectura.
-- En **Setup → Linked services**, enlaza primero las dependencias y al final inicia el grupo. El orden de inicio no garantiza que una base de datos ya acepte conexiones.
-- En **Setup → Local address**, copia la dirección con el nombre del proyecto. El puerto habitual de Portrove es 47831. Para compartir con un teléfono usa solo una red de confianza.
-- **Stack → Check packages and environment** muestra versiones locales. **Stack → Versions → Check for updates** envía los nombres de paquetes Node reconocidos al registro público de npm. Evita consultarlo con paquetes privados.
-- **Setup → Disk usage** permite enviar ciertas cachés a la papelera previa confirmación. Cierra antes las compilaciones externas.
-- En **Android → Manage**, reserva **Testing** para pruebas y **Primary** para tu equipo principal. Otros clientes de ADB no están sujetos a esta preferencia.
-- **Logs → Diagnose** permite comprobar la respuesta HTTP local. **Copy for AI** copia un resumen sin los registros completos.
+- **Logs → Diagnose** explica problemas habituales de inicio. **Copy for AI** copia un resumen sin incluir los registros completos. Que el servidor responda a una solicitud no garantiza que toda la aplicación funcione.
+- **Setup → Disk usage** permite enviar a la Papelera algunas cachés de compilación de Vite, Next.js y Rust, previa confirmación. Cierra las compilaciones activas primero. Los archivos en la Papelera siguen ocupando espacio.
+- **Setup → Local address and HTTPS** ofrece una configuración de ejemplo para Caddy. Para acceder desde el teléfono, el servidor debe escuchar en todas las interfaces IPv4. Comparte la aplicación solo en redes de confianza.
+- **Ctrl+K** abre la búsqueda. **Ctrl+N** abre el selector de carpetas.
 
 </details>
 
@@ -121,13 +152,13 @@ Si generaste un ZIP local, descomprímelo y abre **portrove.exe** o usa **Instal
 
 Sal por completo de la versión anterior antes de abrir Portrove. Al primer inicio se copian proyectos, preferencias, iconos, perfiles Android e historial a `%LOCALAPPDATA%\Portrove\data`. Se conserva la carpeta original, incluidos los registros antiguos. Si ya tienes una integración MCP, desactiva la anterior y vuelve a configurarla con el nuevo ejecutable.
 
-Sal de Portrove antes de instalar una versión nueva. Para desinstalar, ejecuta **.\Install.ps1 -Uninstall** desde el ZIP extraído. El perfil local y la integración de Codex se conservan. Consulta las [instrucciones de compilación y pruebas](../README.md) y la [licencia MIT del código propio](../LICENSE).
+Sal de Portrove antes de instalar una versión nueva. Para desinstalar, ejecuta **.\Install.ps1 -Uninstall** desde el ZIP extraído. El perfil local y la integración de Codex se conservan. Consulta las [instrucciones de compilación y pruebas](../README.md#build-and-verify) y la [licencia MIT del código propio](../LICENSE).
 
 </details>
 
 ## Comunidad
 
-¿Encontraste un problema? [Abre una incidencia](https://github.com/Dist6/portrove/issues/new/choose) en español o inglés. Para proponer cambios, consulta la [guía de contribución](../CONTRIBUTING.md). [Informa de problemas de seguridad en privado](../SECURITY.md).
+[Abrir una incidencia](https://github.com/Dist6/portrove/issues/new/choose) · [Contribuir](../CONTRIBUTING.md) · [Informar de una vulnerabilidad en privado](../SECURITY.md)
 
 ## Licencia y créditos
 

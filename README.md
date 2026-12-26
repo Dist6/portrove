@@ -6,8 +6,8 @@
 
   <p><strong>English</strong> · <a href="docs/README.es.md">Español</a></p>
 
-  <p><strong>Know what’s running on localhost. Stop just the server you’re done with.</strong><br>
-  A Windows desktop app for managing local projects, ports and services started by you or your AI assistant.</p>
+  <p><strong>Run your local projects from one place.</strong><br>
+  Portrove is a lightweight Windows app that shows you what’s running, which ports are in use and what you can stop when you’re done.</p>
 
   <p>
     <a href="https://github.com/Dist6/portrove/actions/workflows/windows.yml"><img alt="Windows build" src="https://github.com/Dist6/portrove/actions/workflows/windows.yml/badge.svg?branch=main"></a>
@@ -17,22 +17,35 @@
   </p>
 
   <p><a href="#quick-start">Quick start</a> · <a href="#ai-assistants">AI assistants</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="https://github.com/Dist6/portrove/issues/new/choose">Open an issue</a></p>
-
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.png"><img width="48%" src="docs/screenshots/projects-light.png" alt="Projects shows Atlas Store on port 5173 and Field Notes running UI tests through MCP."></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/processes-dark.png"><img width="48%" src="docs/screenshots/processes-light.png" alt="Processes shows memory, CPU, time remaining, and separate Keep and Stop controls for Field Notes."></picture>
 </div>
 
-## Two servers, both called `node.exe`
+## What does Portrove do?
 
-You started **Atlas Store** on port 5173. Your assistant started **Field Notes** for a UI test. The test is over, but both servers are still running. Which one can you close?
+When you build a website or an app, you often run a copy on your own computer so you can try it in a browser. You might see an address like `localhost:5173`. **Closing the browser tab can leave the server running.** Tomorrow, that server might still be using memory or blocking another project from starting.
 
-In the screenshots above, **Field Notes** has an eight-minute timer and the label **MCP · UI tests**. Choose **Stop** on that row and Atlas Store stays online. Choose **Keep** if you still need Field Notes.
+Portrove gives each project a place in one Windows app. Save its folder and how to start it, then use **Start**, **Open** and **Stop** whenever you come back. You can run several projects at once and see which ones are still using your computer.
 
-These are real Windows screenshots with sample projects. Portrove can stop services it manages. Servers started independently in a terminal are read-only, even when an AI assistant ran the command.
+<div align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.png"><img width="48%" src="docs/screenshots/projects-light.png" alt="Two of four saved projects are running. One has a timer."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/processes-dark.png"><img width="48%" src="docs/screenshots/processes-light.png" alt="Memory, CPU and time remaining for a test run, with Keep and Stop controls."></picture>
+</div>
+
+*These Windows screenshots show saved projects on the left and running programs on the right. Both use sample projects.*
+
+### What can I safely stop?
+
+**Projects** shows what you saved, including apps that are off. **Processes** shows what is running, how long it has been open and how much memory and CPU it uses. If you only needed a server for a test, you can set a timer and let Portrove stop it for you. **Keep** cancels the timer. **Stop** ends that run and its child processes without stopping your other projects.
+
+If a server started in another terminal, Portrove can show the port and process. **Find apps** can suggest a project folder when the process provides enough information. External servers are read-only. A port number alone cannot tell Portrove which project or assistant started one.
 
 ## Quick start
 
-**Windows x64 · Source preview.** Install Git, Rust through rustup and Visual Studio Build Tools with the C++ desktop workload. In PowerShell, run
+Portrove is currently distributed as source code. There’s no published installer yet. To build the Windows app, you’ll need a 64-bit Windows PC, Git, Rust installed through rustup, and Visual Studio Build Tools with **Desktop development with C++**.
+
+<details>
+<summary>Build and open Portrove in PowerShell</summary>
+
+Run these commands in a folder where you keep your projects. The first build downloads the dependencies. After that, you can open `target\release\portrove.exe` directly.
 
 ```powershell
 git clone https://github.com/Dist6/portrove.git
@@ -42,23 +55,37 @@ cargo +1.98.1 build --locked --release
 .\target\release\portrove.exe
 ```
 
+</details>
+
 ### Run your first project
 
-1. Drag a trusted project folder onto **Projects**. Check the suggested start command. Choose **Add only** to save it without running anything.
-2. Choose **Add & start**, then **Open** when the server is ready. If startup fails, open **Logs → Diagnose**.
-3. Bookmark the address in **Setup → Local address**. With the default supervisor port, an app named `atlas-store` can stay at `http://atlas-store.localhost:47831` even when its server port changes.
+1. **Choose a folder.** Drag a project you trust onto **Projects** or click **Add project**. Choose the folder that contains the app’s files.
+2. **Review the start command.** This is the instruction you would normally type in a terminal. Portrove suggests one when it recognizes the project. If you’re unsure, choose **Add only**. You can check the project’s instructions and edit the command later in **Setup → Edit project**.
+3. **Try it.** Choose **Add & start** or press **Start** on a saved project. If it serves a web page, use **Open** to view it. If startup fails, **Logs → Diagnose** helps you find out why.
+4. **Finish on your terms.** Press **Stop** when you’re done. To leave a test running for a little longer, select **Setup → Stop in 30 minutes**.
 
-Closing the window normally leaves services running in the tray. **Settings → Quit Portrove** stops all managed runs. To keep reminders and error messages silent, turn off **Settings → Monitoring → Notification sounds**.
+By default, closing the window leaves Portrove in the Windows tray. **Settings → Quit Portrove** stops all the runs it manages. You can mute reminders and failure alerts in **Settings → Monitoring → Notification sounds**.
 
-## What else can I check?
+## Working on several projects
 
-| When you need to… | Open |
+### Keep the same browser bookmark
+
+A port is the number after `localhost`. Two servers can’t listen on the same address and port at the same time. Use **Ports** to see what’s already there. If an app needs a specific port, set it in **Setup → Edit project**.
+
+For a web app, open **Setup → Local address and HTTPS** and bookmark the address that uses its name. For example, `http://store.localhost:47831` can still point to your store after its underlying port changes. Portrove must be running to route that address.
+
+### Start the parts of an app together
+
+A website may have one program for the pages you see and another for the API that supplies the data. Register both and use **Setup → Linked services** to start them in order. Portrove can reuse a service that’s already running. Starting a database first doesn’t guarantee it’s ready to accept connections.
+
+### Check what changed
+
+| What you want to know | Where to look |
 | --- | --- |
-| Find what’s listening on a port | **Ports** to see the listener and copy its address. **Processes → Find apps** suggests project folders when there’s enough evidence. |
-| Start the frontend and API together | **Setup → Linked services** to choose their startup order and reuse services already running. |
-| Understand a slow machine | **Processes** for CPU, memory and uptime. **Activity** for run history and logs. |
-| Check how a project has changed | **Repository** for local commits and worktrees, **Stack** for dependencies and **Setup** for disk usage. |
-| Choose an Android test device | **Android** for emulator profiles, installed apps and free space on connected devices. |
+| Why did the app stop? | **Activity** shows previous runs and their outcomes. Open **Logs** for the output from a particular run. |
+| What does this project use? | **Stack** identifies technologies and shows the package versions it can find locally. |
+| How much disk space does it take? | **Setup → Disk usage** measures the project folder. **Processes** shows memory use while it runs. |
+| Which version of the code am I testing? | **Repository** shows local Git commits, tags and worktrees. A worktree is another folder where you can work on a different branch of the same repository. |
 
 <details>
 <summary>See how Portrove checks installed packages</summary>
@@ -69,15 +96,22 @@ Closing the window normally leaves services running in the tray. **Settings → 
 
 </details>
 
+### Choose an Android test device
+
+Open **Android** to see your emulators and connected devices. Inspect an authorized device to check installed apps and free space. Mark an emulator as **Testing** to prefer it for tests, or **Primary** to keep it out of Portrove’s recommendations and assistant launches. This setting only applies inside Portrove.
+
 ## AI assistants
 
-Portrove works on its own. Connect an assistant through the local [Model Context Protocol](https://modelcontextprotocol.io/) server to share the same projects, timers and logs. Only connect clients you trust. They can run saved commands.
+You can use every project control without an AI assistant. If you use Codex, you can also let it start a test through Portrove. You’ll see the run in the same window and can decide whether to keep it.
 
-In **Settings → MCP**, select **Codex**, choose **Set up Codex** and restart the client. Keep the executable at the same path. Try this in a registered project.
+**MCP** is the connection that lets your assistant ask Portrove what’s running, read logs and start saved commands. Connect only clients you trust.
 
-> Use Portrove to check whether this project is already running. Reuse it if it is. Otherwise, start it for the test. When you finish, stop only what you started and tell me what’s still running.
+1. Keep `portrove.exe` in a stable location. In **Settings → MCP**, select **Codex** and choose **Set up Codex**.
+2. Restart Codex. Open a project you’ve already added to Portrove and try this request.
 
-New MCP runs normally expire after 30 minutes or when their connection closes. Finishing a chat turn may leave that connection open. An assistant can stop only runs owned by its connection.
+> Use Portrove to check whether this project is running. Reuse it if it is. Otherwise, start it for the test. When you finish, stop only what you started and tell me what’s still running.
+
+A new run started through MCP normally ends after 30 minutes or when its connection closes. A chat reply can finish while the connection stays open. If an assistant runs a command directly in a terminal, Portrove can’t reliably attribute it to that chat.
 
 <details>
 <summary>Optional Codex plugin and other clients</summary>
@@ -99,19 +133,15 @@ Claude Code and Antigravity support is experimental.
 
 </details>
 
-## Project guide
+## More project controls
 
 <details>
-<summary>Ports, services, diagnostics, storage and Android</summary>
+<summary>Diagnostics, disk cleanup and local network access</summary>
 
-- **Processes** groups runs by their timer and age. Age alone cannot establish inactivity. **Find apps** checks local Windows process command lines on demand for recognizable absolute project paths. It returns candidate folders, never raw commands. Verify the folder before adding it. External services are read-only.
-- **Project → Logs → Diagnose** summarizes startup problems. **Check** sends a local HTTP HEAD request to the root without following redirects. A response does not prove the whole app works. **Copy for AI** copies a short, predefined diagnostic with port and exit code, excluding raw logs and secrets.
-- **Setup → Linked services** links registered projects in launch order. Link dependencies first. Start all reuses compatible running services, starts the main command last and rolls back new launches on a synchronous start failure. It does not wait for database readiness. A later crash is reported separately. Stop group targets the original launch batch. Linked projects retain individual controls. Compose commands are copied for manual use. Docker manages its containers separately.
-- **Setup → Local address** gives the alias URL. The supervisor normally listens on port 47831. A fixed app port can be reserved in Edit. Starting Portrove with `dashboard --port 80` uses a portless URL when no supervisor is running and port 80 is available. Optional HTTPS needs an independently configured Caddy instance. The app can copy a loopback Caddyfile snippet. Phone QR previews only appear for a service already listening on all IPv4 interfaces and private local addresses. Use a trusted network. Reachability depends on routing and firewall settings.
-- **Stack → Check packages and environment** lists Node dependencies, local versions, keys missing from local dotenv files and common monorepo subfolders. **Stack → Versions → Check for updates** sends recognized Node package names to the public npm registry. Avoid doing this for private package names. No packages are installed or upgraded.
-- **Setup → Disk usage** shows logical sizes. Recycle is limited to selected Vite, Next.js and Rust build caches with confirmation. Close external builds first. Recycled files occupy space until removed from the Windows Recycle Bin.
-- **Android → Manage** lets you start an emulator separately and select a profile. Testing takes priority among eligible running emulators. Primary is excluded from recommendations and MCP project starts. This does not restrict external ADB tools. Inspect an authorized device for package IDs and free space.
-- **Ctrl+K** opens quick search. **Ctrl+N** chooses a project. **/** focuses search. Open **Setup** to manage linked services and local addresses.
+- **Logs → Diagnose** explains common startup problems. **Copy for AI** copies a short diagnostic without the full logs. An HTTP response confirms that the server answered.
+- **Setup → Disk usage** can send selected Vite, Next.js and Rust build caches to the Recycle Bin after confirmation. Close active builds first. Recycled files still use disk space.
+- **Setup → Local address and HTTPS** provides a configuration snippet for Caddy. Phone previews require a server listening on all IPv4 interfaces. Only share them on a trusted network.
+- **Ctrl+K** opens search. **Ctrl+N** opens the project folder picker.
 
 </details>
 
@@ -122,7 +152,7 @@ To create an optional portable ZIP, see [Build and verify](#build-and-verify). A
 
 Background behavior is configurable. Data stays under `%LOCALAPPDATA%\Portrove\data`. To update, quit Portrove, extract a newer package and run its installer. To remove an installation, use `.\Install.ps1 -Uninstall` from the extracted ZIP. User data and plugin settings remain separate.
 
-Quit the previous app and its supervisor first. On first launch Portrove imports projects, preferences, icon choices, Android profiles and activity into a new profile. The original folder stays intact. Logs and live connections are not copied. An explicit `--data-dir` skips import. Remove the old MCP registration in your client, then configure the new executable below.
+Quit the previous app and its supervisor first. On first launch Portrove imports projects, preferences, icon choices, Android profiles and activity into a new profile. The original folder stays intact. Logs and live connections are not copied. An explicit `--data-dir` skips import. Remove the old MCP registration in your client, then register the new executable in **Settings → MCP**.
 
 </details>
 
@@ -150,7 +180,7 @@ The desktop checks require an interactive Windows session. The Codex test requir
 
 ## Community
 
-Found a problem? [Open an issue](https://github.com/Dist6/portrove/issues/new/choose) in English or Spanish. For code and documentation changes, see [Contributing](CONTRIBUTING.md). Please [report security issues privately](SECURITY.md).
+[Open an issue](https://github.com/Dist6/portrove/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Report a security issue privately](SECURITY.md)
 
 ## License and credits
 
