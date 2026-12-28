@@ -64,4 +64,4 @@ Maintainers review the change and the Windows check before merging. Squash mergi
 
 ## License
 
-Submit work you have the right to share under the project's [MIT license](LICENSE). Identify third-party code, artwork and fonts and include their original licenses and attribution. See [project credits](README.md#license-and-credits).
+Submit work you have the right to share under the project's [MIT license](LICENSE). For third-party code, icons, fonts or sounds, include the source, license and required credits in [NOTICE.txt](NOTICE.txt). Describe any changes to the original asset.

@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 Copy-Item -LiteralPath $Binary -Destination (Join-Path $stage 'portrove.exe')
 Copy-Item -LiteralPath (Join-Path $root 'icons/portrove/portrove-white.ico') -Destination (Join-Path $stage 'Portrove.ico')
 $items=@(
-    'README.md','LICENSE','SECURITY.md','CONTRIBUTING.md','docs/README.es.md',
+    'README.md','LICENSE','NOTICE.txt','SECURITY.md','CONTRIBUTING.md','docs/README.es.md',
     'docs/test-run.svg','docs/test-run.es.svg',
     'docs/screenshots/projects-dark.png','docs/screenshots/projects-light.png','docs/screenshots/processes-dark.png','docs/screenshots/processes-light.png','docs/screenshots/versions.png',
     'icons/portrove/portrove-black-lockup.svg','icons/portrove/portrove-white-lockup.svg',
@@ -29,7 +29,7 @@ $notices=Join-Path $stage 'THIRD-PARTY.txt'
 $known=[Collections.Generic.HashSet[string]]::new()
 $writer=[IO.StreamWriter]::new($notices)
 try {
-    $writer.WriteLine('Portrove | Rust dependencies and build tools. Identical license files appear once. See README for asset credits.')
+    $writer.WriteLine('Portrove | Rust dependencies and build tools. Identical license files appear once. See NOTICE.txt for asset credits.')
     foreach ($crate in $metadata.packages | Sort-Object name,version) {
         if (!$crate.source) {continue}
         $writer.WriteLine("`n$($crate.name) $($crate.version) | $($crate.license) | $($crate.repository)")

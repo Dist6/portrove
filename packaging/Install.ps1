@@ -9,7 +9,7 @@ if (Test-Path -LiteralPath $Destination) {
     if ((Get-Item -LiteralPath $Destination -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'Linked install folders are not supported.'}
     if (!(Test-Path -LiteralPath $record) -and (Get-ChildItem -Force -LiteralPath $Destination)) {throw 'Choose an empty directory.'}
 }
-$files=@('portrove.exe','Portrove.ico','LICENSE','README.md','THIRD-PARTY.txt','OFL.txt')
+$files=@('portrove.exe','Portrove.ico','LICENSE','NOTICE.txt','README.md','THIRD-PARTY.txt','OFL.txt')
 if ($Uninstall) {
     if (!(Test-Path -LiteralPath $record)) {throw 'Portrove installation record missing.'}
     $manifest=Get-Content -Raw -LiteralPath $record | ConvertFrom-Json
